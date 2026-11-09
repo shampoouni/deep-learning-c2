@@ -1,0 +1,5 @@
+# Versoes fixadas: mediapipe 1.x encerra o processo (SIGKILL) ao criar o
+# HandLandmarker; a 0.10.x funciona. Testado com Python 3.11.
+mediapipe>=0.10.14,<0.11
+opencv-python>=4.8,<5
+numpy>=1.24,<2
