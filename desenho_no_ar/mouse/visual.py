@@ -42,8 +42,9 @@ def desenhar(frame, ms, mao, fps, saida_nome, cor=None):
     _texto(img, estado, (10, H - 36), 0.6, cor_estado, 2)
     if ms.pintando:
         _texto(img, "cor: %s | pincel %s | %.0f fps" % (
-            cor, "pintando" if ms.pincel else "-", fps), (250, H - 36), 0.45)
-        dica = "pinca: pinta | paz: desfaz | c limpa | n cor | s salva | p mouse | q sai"
+            cor, "pintando" if ms.pincel else "apagando" if ms.borracha else "-", fps),
+            (250, H - 36), 0.45)
+        dica = "pinca: pinta | paz: borracha | 3 dedos: cor | z desfaz | c limpa | s salva | q sai"
     else:
         botoes = " + ".join(sorted(ms.botoes)) or "-"
         _texto(img, "botao: %s | cliques E %d D %d | %.0f fps" % (

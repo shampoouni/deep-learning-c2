@@ -4,7 +4,7 @@ E um programa separado porque usa GTK (PyGObject) e o gtk-layer-shell, que
 vem do sistema e nao do venv do projeto. O modo mouse o abre com o Python do
 sistema e manda comandos pela entrada padrao, um por linha:
 
-    p X Y D      bolinha em (X, Y), em 0..1 da tela; D=1 pinta, D=0 so mostra
+    p X Y D      bolinha em (X, Y), em 0..1 da tela; D=1 pinta, D=2 apaga, D=0 so mostra
     h            esconde a bolinha (mao fora da camera)
     cor R G B    cor do pincel (0..255)
     z            desfaz o ultimo traco
@@ -26,6 +26,7 @@ from gi.repository import GLib, Gtk, GtkLayerShell  # noqa: E402
 
 ESPESSURA = 6
 RAIO_BOLINHA = 10
+RAIO_BORRACHA = 30        # pixels
 
 
 class Sobreposicao:
@@ -78,19 +79,61 @@ class Sobreposicao:
         cr.set_operator(cairo.OPERATOR_OVER)
         self._pintar_tracos(cr, largura, altura)
         if self.bolinha:
-            x, y, pintando = self.bolinha
+            x, y, modo = self.bolinha
+            pintando = modo == 1
+            if modo == 2:                       # borracha: circulo do tamanho que apaga
+                cr.arc(x * largura, y * altura, RAIO_BORRACHA, 0, 6.2832)
+                cr.set_source_rgba(1, 1, 1, 0.25)
+                cr.fill_preserve()
+                cr.set_source_rgba(0, 0, 0, 0.7)
+                cr.set_line_width(2)
+                cr.stroke()
+                return False
             cr.arc(x * largura, y * altura, RAIO_BOLINHA, 0, 6.2832)
             if pintando:
                 cr.set_source_rgb(*self.cor)
                 cr.fill()
-            else:
+            else:                       # anel na cor atual, com contorno escuro
                 cr.set_source_rgba(0, 0, 0, 0.6)
-                cr.set_line_width(5)
+                cr.set_line_width(7)
                 cr.stroke_preserve()
-                cr.set_source_rgb(1, 1, 1)
-                cr.set_line_width(2.5)
+                cr.set_source_rgb(*self.cor)
+                cr.set_line_width(4)
                 cr.stroke()
         return False
+
+    def _apagar(self, x, y):
+        """Corta dos tracos tudo o que passa a menos de RAIO_BORRACHA da bolinha."""
+        area = self.janela.get_child()
+        L, A = area.get_allocated_width(), area.get_allocated_height()
+        cx, cy, r2 = x * L, y * A, RAIO_BORRACHA ** 2
+
+        def perto(p):
+            return (p[0] * L - cx) ** 2 + (p[1] * A - cy) ** 2 <= r2
+
+        def segmento_perto(p, q):           # o meio do segmento pode cruzar a borracha
+            ax, ay, bx, by = p[0] * L, p[1] * A, q[0] * L, q[1] * A
+            dx, dy = bx - ax, by - ay
+            t = ((cx - ax) * dx + (cy - ay) * dy) / max(dx * dx + dy * dy, 1e-9)
+            t = min(max(t, 0.0), 1.0)
+            return (ax + t * dx - cx) ** 2 + (ay + t * dy - cy) ** 2 <= r2
+
+        novos = []
+        for cor, pontos in self.tracos:
+            pedaco = []
+            for p in pontos:
+                if perto(p):
+                    if pedaco:
+                        novos.append((cor, pedaco))
+                    pedaco = []
+                    continue
+                if pedaco and segmento_perto(pedaco[-1], p):
+                    novos.append((cor, pedaco))
+                    pedaco = []
+                pedaco.append(p)
+            if pedaco:
+                novos.append((cor, pedaco))
+        self.tracos = novos
 
     def salvar(self, caminho):
         area = self.janela.get_child()
@@ -110,7 +153,10 @@ class Sobreposicao:
             return True
         c = partes[0]
         if c == "p":
-            x, y, pinta = float(partes[1]), float(partes[2]), partes[3] == "1"
+            x, y, modo = float(partes[1]), float(partes[2]), int(partes[3])
+            pinta = modo == 1
+            if modo == 2:
+                self._apagar(x, y)
             if pinta:
                 if self.atual is None:
                     self.atual = (self.cor, [])
@@ -118,7 +164,7 @@ class Sobreposicao:
             elif self.atual is not None:
                 self.tracos.append(self.atual)
                 self.atual = None
-            self.bolinha = (x, y, pinta)
+            self.bolinha = (x, y, modo)
         elif c == "h":
             if self.atual is not None:
                 self.tracos.append(self.atual)

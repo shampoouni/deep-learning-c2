@@ -1,9 +1,13 @@
 # Desenho no Ar (Visao Computacional)
 
-Aplicacao com MediaPipe Hand Landmarker (API Tasks). A ponta do indicador vira um pincel.
+Aplicacao com MediaPipe Hand Landmarker (API Tasks).
 
     pip install -r requirements.txt
-    python main.py
+    python main.py            # pinta por cima da tela (pinca pinta, paz apaga, 3 dedos trocam a cor)
+    python main.py --debug    # desenho na janela da camera, com a imagem e a barra de ferramentas
+
+Pintar na tela precisa de Wayland com layer-shell (Hyprland, Sway, KDE); em outros sistemas o
+`python main.py` abre o modo `--debug`. Tabela abaixo: modo `--debug`.
 
 | Gesto | Efeito |
 |---|---|
@@ -37,7 +41,7 @@ A mao move o cursor do computador (o retangulo verde da camera corresponde a tel
 a pinca segura o botao esquerdo e a paz da um clique direito: desenhe em qualquer programa.
 Tirar a mao da camera solta o botao e libera o mouse. Teclas: `a` pausa, `q` sai.
 Com `p` (ou `--pintar`) a mao pinta numa camada transparente por cima de todas as janelas:
-pinca pinta, paz desfaz; `c` limpa, `n` troca a cor, `s` salva PNG. Precisa de Wayland com
+pinca pinta, paz e borracha, tres dedos trocam a cor; `z` desfaz, `c` limpa, `n` troca a cor, `s` salva PNG. Precisa de Wayland com
 layer-shell e de python-gobject + gtk-layer-shell no sistema.
 No Wayland usa um mouse virtual pelo /dev/uinput (usuario no grupo `input`).
 

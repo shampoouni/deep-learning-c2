@@ -17,8 +17,9 @@ Interacoes:
 
 Modo pintar (tecla p): a mao pinta numa camada transparente por cima de todas
 as janelas (mouse/sobreposicao.py). So a bolinha aparece na tela, o cursor de
-verdade nao e usado e nada e clicado: a pinca pinta e a paz desfaz o ultimo
-traco.
+verdade nao e usado e nada e clicado: a pinca pinta, a paz e uma borracha
+(apaga por onde a bolinha passa) e tres dedos (indicador, medio e anelar)
+trocam a cor.
 
 O cursor segue a base do indicador (ponto 5), que quase nao se move quando
 os dedos fecham a pinca: assim o traco comeca exatamente onde o cursor estava.
@@ -34,6 +35,8 @@ MARGEM = 0.15            # borda da camera fora da area ativa (cada lado)
 PONTO_CURSOR = 5         # base do indicador
 QUADROS_PINCA = 2        # quadros seguidos para apertar/soltar o botao
 QUADROS_PAZ = 3          # quadros seguidos para aceitar o clique direito
+QUADROS_TRES = 3         # quadros seguidos para aceitar os tres dedos (troca a cor)
+TRES_DEDOS = (True, True, True, False)   # indicador, medio e anelar esticados
 DURACAO_CLIQUE = 0.08    # segundos que o botao direito fica apertado
 # filtro One Euro (em pixels da tela): corte minimo e ganho com a velocidade
 CORTE_MINIMO, GANHO_VELOCIDADE, CORTE_DERIVADA = 1.2, 0.015, 1.0
@@ -78,6 +81,8 @@ class MouseGestos:
         self._pinca_bruta, self._quadros_pinca = False, 0
         self.paz = False
         self._quadros_paz = 0
+        self.tres = False
+        self._quadros_tres = 0
         self._clique = 0.0                     # tempo restante do clique direito
         self.cliques = {"esquerdo": 0, "direito": 0}
         self._filtros = (_UmEuro(), _UmEuro())
@@ -117,6 +122,11 @@ class MouseGestos:
         """Modo pintar: a pinca esta pintando agora."""
         return self.pintando and self.ativo and self.mao_presente and self.pinca
 
+    @property
+    def borracha(self):
+        """Modo pintar: a paz esta apagando agora."""
+        return self.pintando and self.ativo and self.mao_presente and self.paz and not self.pinca
+
     # ------------------------------------------------------------------ comandos
     def alternar_pintura(self):
         self.pintando = not self.pintando
@@ -143,8 +153,8 @@ class MouseGestos:
             self.sem_mao += 1
             if not self.mao_presente:          # o cursor fica onde estava
                 self.ponto = None
-                self.pinca = self._pinca_bruta = self.paz = False
-                self._quadros_pinca = self._quadros_paz = 0
+                self.pinca = self._pinca_bruta = self.paz = self.tres = False
+                self._quadros_pinca = self._quadros_paz = self._quadros_tres = 0
                 for f in self._filtros:
                     f.reiniciar()
             return
@@ -161,6 +171,7 @@ class MouseGestos:
 
         self._atualizar_pinca(mao)
         self._atualizar_paz(mao)
+        self._atualizar_tres(mao)
 
     def _atualizar_pinca(self, mao):
         d = mao.distancia_pinca()
@@ -182,9 +193,18 @@ class MouseGestos:
         self._quadros_paz += 1
         if self._quadros_paz >= QUADROS_PAZ:
             self.paz, self._quadros_paz = pose, 0
-            if pose and self.ativo:
-                if self.pintando:
-                    self.pedidos.append("desfazer")     # paz desfaz o ultimo traco
-                else:
-                    self._clique = DURACAO_CLIQUE
-                    self.cliques["direito"] += 1
+            if pose and self.ativo and not self.pintando:   # pintando, a paz e borracha
+                self._clique = DURACAO_CLIQUE
+                self.cliques["direito"] += 1
+
+    def _atualizar_tres(self, mao):
+        """Tres dedos esticados trocam a cor (uma vez por gesto, no modo pintar)."""
+        pose = not self._pinca_bruta and mao.dedos == TRES_DEDOS
+        if pose == self.tres:
+            self._quadros_tres = 0
+            return
+        self._quadros_tres += 1
+        if self._quadros_tres >= QUADROS_TRES:
+            self.tres, self._quadros_tres = pose, 0
+            if pose and self.ativo and self.pintando:
+                self.pedidos.append("cor")

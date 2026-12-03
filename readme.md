@@ -2,11 +2,12 @@
 
 Projeto da disciplina de Visão Computacional (FAESA, 2026/2).
 
-A aplicação usa o **MediaPipe Hand Landmarker** (API Tasks) para rastrear a mão pela webcam ou por um vídeo. Ela tem três modos:
+A aplicação usa o **MediaPipe Hand Landmarker** (API Tasks) para rastrear a mão pela webcam ou por um vídeo. Ao rodar `python main.py`, a mão **pinta direto por cima da tela**, sobre qualquer janela aberta. Os outros modos ficam em opções:
 
-- **Desenho**: a ponta do indicador vira um pincel, e os gestos da mão desenham, apagam e acionam os botões de uma barra de ferramentas.
+- **Pintar na tela** (padrão): a pinça pinta numa camada transparente acima de todas as janelas; a paz é a borracha e três dedos trocam a cor.
+- **Desenho na câmera** (`--debug`): o desenho aparece dentro da janela da câmera, junto com a imagem, os pontos da mão e uma barra de ferramentas.
 - **Controle**: a mão vira um joystick virtual que envia teclas ao sistema operacional, para jogar qualquer jogo de teclado pelos gestos.
-- **Mouse**: a mão vira o mouse do computador, para desenhar em qualquer programa do desktop.
+- **Mouse** (`--modo mouse`): a mão vira o mouse do computador, para desenhar em qualquer programa.
 
 Para demonstrar o modo controle, o projeto traz o **Esquiva de Tinta**, um jogo próprio de desviar de projéteis que só lê o teclado.
 
@@ -30,10 +31,10 @@ Os modos compartilham a mesma visão computacional (`visao/maos.py`) e só troca
 |---|---|
 | Captura de vídeo em tempo real | webcam pelo OpenCV (`--camera`), ou um vídeo gravado (`--video`) |
 | Modelo de classificação, detecção ou rastreamento | MediaPipe Hand Landmarker, que rastreia os 21 pontos da mão |
-| Pelo menos dois comandos | desenho: pinça, paz e cursor parado nos botões; controle: 8 direções, pinça, paz e punho; mouse: mover, pinça e paz |
-| Resposta visual | traço e borracha na tela e anel de progresso nos botões; no controle, direcional e teclas acesas; no mouse, o próprio cursor e a bolinha na janela |
+| Pelo menos dois comandos | pintar na tela: pinça, paz e três dedos; `--debug`: pinça, paz e cursor parado nos botões; controle: 8 direções, pinça, paz e punho; mouse: mover, pinça e paz |
+| Resposta visual | traço por cima da tela e bolinha na cor atual; traço e borracha na tela e anel de progresso nos botões; no controle, direcional e teclas acesas; no mouse, o próprio cursor e a bolinha na janela |
 | Comportamento quando a detecção falha | aviso "Mao nao detectada", traço encerrado, teclas e botões do mouse soltos e jogo pausado |
-| Indicação do estado atual | DESENHANDO, APAGANDO, CURSOR e SEM MAO no desenho; DESARMADO, ARMANDO e ARMADO no controle; MOUSE ATIVO, PINTANDO NA TELA e PAUSADO no mouse |
+| Indicação do estado atual | PINTANDO NA TELA, MOUSE ATIVO e PAUSADO na janela da câmera; DESENHANDO, APAGANDO, CURSOR e SEM MAO no `--debug`; DESARMADO, ARMANDO e ARMADO no controle |
 | Instruções para executar | este README |
 
 ## O que é preciso para rodar
@@ -69,17 +70,20 @@ Todos os comandos abaixo são executados dentro de `desenho_no_ar/`. Com `uv`, t
 **Com a webcam:**
 
 ```bash
-python main.py                   # webcam 0
+python main.py                   # pinta por cima da tela (webcam 0)
+python main.py --debug           # desenho na janela da câmera, com a imagem e a barra
 python main.py --camera 1        # outra webcam
 ```
+
+Pintar na tela precisa de Linux com Wayland e *layer-shell* (Hyprland, Sway, KDE); veja [Pintar por cima da tela](#pintar-por-cima-da-tela). Em outros sistemas, `python main.py` avisa e abre o desenho na janela da câmera.
 
 **Com o vídeo de exemplo, sem precisar de câmera:**
 
 ```bash
-python main.py --video samples/video_teste.mp4
+python main.py --debug --video samples/video_teste.mp4
 ```
 
-Qualquer outro vídeo funciona da mesma forma: `python main.py --video caminho/do/video.mp4`.
+Qualquer outro vídeo funciona da mesma forma: `python main.py --debug --video caminho/do/video.mp4`.
 
 Em computadores mais fracos, reduzir a resolução da câmera deixa a aplicação mais fluida:
 
@@ -87,7 +91,10 @@ Em computadores mais fracos, reduzir a resolução da câmera deixa a aplicaçã
 python main.py --largura 640 --altura 360
 ```
 
-## Como usar o modo desenho
+## Desenho na janela da câmera (`--debug`)
+
+Mostra a imagem da câmera com os pontos da mão, o estado e uma barra de ferramentas, o que ajuda a entender o que o detector está vendo.
+
 
 | Gesto | Efeito |
 |---|---|
@@ -152,7 +159,7 @@ As teclas vão para a janela em foco, pelo [`pynput`](https://pypi.org/project/p
 ```bash
 python main.py --modo mouse                 # a mão move o cursor do computador
 python main.py --modo mouse --sem-teclado   # só mostra, não mexe no mouse
-python main.py --modo mouse --pintar        # já começa pintando por cima da tela
+python main.py --modo mouse --pintar        # pintando por cima da tela (o mesmo que python main.py)
 ```
 
 A mão vira o mouse do computador, então dá para desenhar em qualquer programa (Krita, GIMP, um quadro branco no navegador), clicar e arrastar janelas. A janela da câmera fica pequena (640 px) para não cobrir o que você está desenhando: ela mostra a área ativa, uma bolinha onde a mão está e o estado.
@@ -168,18 +175,19 @@ Teclas na janela da câmera: `a` pausa e volta, `p` liga e desliga a pintura na 
 
 ### Pintar por cima da tela
 
-Com `p` (ou `--pintar`), a mão pinta numa camada transparente que fica **por cima de todas as janelas**. Nesse modo só a bolinha aparece na tela: o cursor de verdade não é usado e nada é clicado, e os cliques do mouse real atravessam a camada para as janelas de baixo.
+É o modo padrão (`python main.py`). Com `p` ele vira o mouse normal e volta. A mão pinta numa camada transparente que fica **por cima de todas as janelas**. Nesse modo só a bolinha aparece na tela: o cursor de verdade não é usado e nada é clicado, e os cliques do mouse real atravessam a camada para as janelas de baixo.
 
 | Gesto ou tecla | Efeito |
 |---|---|
 | Pinça | pinta |
-| Paz | desfaz o último traço |
+| Paz | borracha: apaga os traços por onde a bolinha passa (o círculo mostra o tamanho) |
+| Três dedos (indicador, médio e anelar) | troca a cor |
 | `c` / `z` | limpa tudo / desfaz |
-| `n` | troca a cor (vermelho, azul, verde, amarelo, branco) |
+| `n` | também troca a cor (vermelho, azul, verde, amarelo, branco) |
 | `s` | salva o desenho como PNG transparente em `desenho_no_ar/desenhos/` |
 | `p` | volta ao mouse normal (os traços continuam na tela) |
 
-A camada usa o protocolo *layer-shell* do Wayland (Hyprland, Sway, KDE) e roda como um processo separado com o Python do sistema, porque precisa do GTK: no Arch, `sudo pacman -S python-gobject gtk-layer-shell`. Em outros sistemas a pintura avisa que não está disponível e o modo mouse continua funcionando.
+A camada usa o protocolo *layer-shell* do Wayland (Hyprland, Sway, KDE) e roda como um processo separado com o Python do sistema, porque precisa do GTK: no Arch, `sudo pacman -S python-gobject gtk-layer-shell`. Em outros sistemas a pintura avisa que não está disponível, e o `python main.py` abre o desenho na janela da câmera. A bolinha na tela mostra a cor atual.
 
 - **Bolinha estável:** o cursor segue a base do indicador, que quase não se move ao fechar a pinça, então o traço começa exatamente onde o cursor estava.
 - **Sem tremor e sem atraso:** a posição passa por um filtro *One Euro* (Casiez, Roussel e Vogel, 2012), que suaviza muito com a mão parada e quase nada com a mão rápida.

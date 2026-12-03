@@ -1,7 +1,8 @@
 """Desenho no Ar - Visao Computacional (FAESA 2026/2)
 
 Execucao:   pip install -r requirements.txt
-            python main.py                  (desenho, webcam 0)
+            python main.py                  (pinta por cima da tela, webcam 0)
+            python main.py --debug          (desenho na janela da camera, com a imagem)
             python main.py --camera 1       (outra camera)
             python main.py --video clipe.mp4
             python main.py --modo controle  (mao vira teclado para jogos)
@@ -15,8 +16,9 @@ Execucao:   pip install -r requirements.txt
 
 Teclas (desenho):  q/ESC sai | z desfaz | c limpa | s salva | + / - muda a espessura
 Teclas (controle): q/ESC sai | a arma/desarma | k calibra o centro
-Teclas (mouse):    q/ESC sai | a pausa/volta | p pinta na tela
+Teclas (mouse):    q/ESC sai | a pausa/volta | p pinta na tela / mouse normal
                    (pintando: c limpa | z desfaz | n troca a cor | s salva)
+Gestos (pintando): pinca pinta | paz e borracha | tres dedos trocam a cor
 
 Creditos: modelo hand_landmarker.task do MediaPipe (Google, Apache 2.0).
 Estrutura inspirada no Fruit Ninja da Aula 12: visao/ (maos.py) e, em cada
@@ -39,7 +41,7 @@ from visao.maos import RastreadorMao
 from controle.teclado import Teclado
 from mouse import visual as visual_mouse
 from mouse.logica import MouseGestos
-from mouse.pintura import Pintura
+from mouse.pintura import Pintura, motivo_indisponivel
 from mouse.ponteiro import Ponteiro
 
 
@@ -187,10 +189,11 @@ class ModoMouse:
         cursor = self.ms.cursor
         if self.ms.pintando:            # pinta na camada; o cursor de verdade fica livre
             for pedido in self.ms.pedidos:
-                if pedido == "desfazer":
-                    self.pintura.desfazer()
+                if pedido == "cor":
+                    self.pintura.proxima_cor()
+                    self.ms._avisar("Cor: " + self.pintura.nome_cor)
             if self.ms.ativo and mao is not None and cursor is not None:
-                self.pintura.ponto(cursor[0], cursor[1], self.ms.pincel)
+                self.pintura.ponto(cursor[0], cursor[1], self.ms.pincel, self.ms.borracha)
                 self._bolinha_visivel = True
             elif not self.ms.mao_presente or not self.ms.ativo:
                 self._esconder_bolinha()
@@ -227,7 +230,11 @@ MODOS = {"desenho": ModoDesenho, "controle": ModoControle, "mouse": ModoMouse}
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--modo", choices=list(MODOS) + ["jogo"], default="desenho")
+    ap.add_argument("--modo", choices=list(MODOS) + ["jogo"], default=None,
+                    help="sem --modo: pinta por cima da tela (modo mouse com pintura)")
+    ap.add_argument("--debug", action="store_true",
+                    help="desenho dentro da janela da camera, com a imagem e a barra de "
+                         "ferramentas (o mesmo que --modo desenho)")
     ap.add_argument("--camera", type=int, default=0)
     ap.add_argument("--video", type=str, default=None)
     ap.add_argument("--largura", type=int, default=1280)
@@ -251,6 +258,17 @@ def main():
                     help="modo mouse: ja comeca pintando na tela (tecla p liga/desliga)")
     ap.add_argument("--mudo", action="store_true", help="modo jogo: sem efeitos sonoros")
     args = ap.parse_args()
+    if args.debug:
+        if args.modo not in (None, "desenho"):
+            ap.error("--debug e o modo desenho; nao combina com --modo %s" % args.modo)
+        args.modo = "desenho"
+    elif args.modo is None:     # padrao: pintar por cima da tela
+        motivo = motivo_indisponivel()
+        if motivo:
+            print("Aviso: %s. Abrindo o desenho na janela da camera." % motivo)
+            args.modo = "desenho"
+        else:
+            args.modo, args.pintar = "mouse", True
     if args.modo == "jogo":     # o jogo nao usa camera: so le o teclado
         from jogo.main import main as jogar
         jogar(["--mudo"] if args.mudo else [])
@@ -267,10 +285,7 @@ def main():
     modo = MODOS[args.modo](w, h, args)
     rastreador = RastreadorMao()
     gravador = None
-    if args.gravar:
-        fps_video = cap.get(cv2.CAP_PROP_FPS) or 30
-        gravador = cv2.VideoWriter(args.gravar, cv2.VideoWriter_fourcc(*"mp4v"),
-                                   fps_video, (w, h))
+    fps_video = cap.get(cv2.CAP_PROP_FPS) or 30
     jogo = None
     if args.jogo:   # o jogo e outro programa: so recebe as teclas do sistema
         jogo = subprocess.Popen([sys.executable, os.path.abspath(__file__), "--modo", "jogo"],
@@ -293,6 +308,9 @@ def main():
 
             mao = rastreador.processar(frame, (agora - t0) * 1000)   # visao
             tela = modo.quadro(frame, mao, dt, fps)                  # regras + tela
+            if args.gravar and gravador is None:     # tamanho da janela do modo
+                gravador = cv2.VideoWriter(args.gravar, cv2.VideoWriter_fourcc(*"mp4v"),
+                                           fps_video, (tela.shape[1], tela.shape[0]))
             if gravador is not None:
                 gravador.write(tela)
             cv2.imshow(modo.titulo, tela)
