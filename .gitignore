@@ -1,4 +1,6 @@
 trash/
-__pycache__/
+*__pycache__/
 *.pyc
 .venv/
+*.pdf
+recordes.json

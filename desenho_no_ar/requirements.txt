@@ -3,3 +3,9 @@
 mediapipe>=0.10.14,<0.11
 opencv-python>=4.8,<5
 numpy>=1.24,<2
+
+# Modo controle (C3): envia teclas ao sistema operacional
+pynput>=1.7,<2
+
+# Jogo de demonstracao (python -m jogo)
+pygame>=2.5,<3

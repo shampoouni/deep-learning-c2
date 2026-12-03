@@ -1,8 +1,13 @@
 # Desenho no Ar
 
-Trabalho da C2 de Visão Computacional (FAESA, 2026/2).
+Trabalho da C2 e da C3 de Visão Computacional (FAESA, 2026/2).
 
-A aplicação usa o **MediaPipe Hand Landmarker** (API Tasks) para rastrear a mão pela webcam ou por um vídeo. A ponta do indicador vira um pincel: os gestos da mão desenham, apagam e acionam os botões de uma barra de ferramentas.
+A aplicação usa o **MediaPipe Hand Landmarker** (API Tasks) para rastrear a mão pela webcam ou por um vídeo. Ela tem dois modos:
+
+- **Desenho** (C2): a ponta do indicador vira um pincel, e os gestos da mão desenham, apagam e acionam os botões de uma barra de ferramentas.
+- **Controle** (C3): a mão vira um joystick virtual que envia teclas ao sistema operacional, para jogar qualquer jogo de teclado pelos gestos.
+
+Para demonstrar o modo controle, o projeto traz o **Esquiva de Tinta**, um jogo próprio de desviar de projéteis que só lê o teclado.
 
 ## Requisitos
 
@@ -55,7 +60,7 @@ Em computadores mais fracos, reduzir a resolução da câmera deixa a aplicaçã
 python main.py --largura 640 --altura 360
 ```
 
-## Como usar
+## Como usar o modo desenho
 
 | Gesto | Efeito |
 |---|---|
@@ -66,6 +71,72 @@ python main.py --largura 640 --altura 360
 | Mão fora da imagem | o traço é encerrado, o cursor some e um aviso aparece |
 
 Teclas: `q` ou `ESC` sai, `z` desfaz, `c` limpa, `+` e `-` mudam a espessura.
+
+## Modo controle por gestos (C3)
+
+```bash
+python main.py --modo controle                 # setas + Z/X/C
+python main.py --modo controle --mapa wasd     # WASD + Z/X/C
+python main.py --modo controle --sem-teclado   # só mostra, não envia teclas
+python main.py --modo controle --jogo          # abre junto o jogo de demonstração
+```
+
+A posição da mão em relação a um ponto neutro funciona como um direcional. O ponto usado é a base do dedo médio, que quase não se move quando os dedos fazem gestos.
+
+| Entrada | Tecla |
+|---|---|
+| Mão fora da zona morta (círculo branco) | setas (ou WASD), com diagonais |
+| Pinça (polegar + indicador juntos) | `Z` (confirmar) |
+| Paz (indicador + médio estendidos) | `X` (cancelar) |
+| Punho (todos os dedos dobrados) | `C` (menu) |
+| Mão aberta | só move o direcional |
+| Mão fora da imagem | todas as teclas são soltas e um aviso aparece |
+
+Com `--tecla-sem-mao p`, o controle também toca a tecla `P` uma vez quando a mão some. O Esquiva de Tinta usa essa tecla para pausar, e o `--jogo` já liga essa opção.
+
+As teclas ficam pressionadas enquanto o gesto dura, como num teclado de verdade. Para usar:
+
+1. Rode o programa. Ele começa **desarmado**: mostra as teclas que enviaria, mas não envia nenhuma.
+2. Com a janela da câmera em foco, aperte `k` com a mão na posição de descanso para recalibrar o centro.
+3. Aperte `a` para armar. Durante a contagem de 3 s, clique na janela do jogo.
+4. Para parar, volte à janela da câmera e aperte `a` de novo, ou `q` para sair. Ao sair, todas as teclas são soltas.
+
+Detalhes que deixam o controle estável:
+
+- **Zona morta com histerese**: a direção liga a 7% da imagem e só desliga abaixo de 4,9%.
+- **Gestos com confirmação**: um gesto só vale depois de 3 quadros seguidos.
+- **Tolerância de detecção**: as teclas só são soltas após 6 quadros sem mão.
+
+Para conferir se as teclas estão saindo, rode `python ver_teclas.py` em outro terminal. Ele abre uma janela que mostra cada tecla recebida; clique nela durante a contagem.
+
+As teclas vão para a janela em foco, pelo [`pynput`](https://pypi.org/project/pynput/). No Windows e no macOS funciona direto (no macOS é preciso liberar o terminal em *Acessibilidade*). No Linux com Wayland, o `pynput` só alcança janelas XWayland, que é o caso da maioria dos jogos rodando pela Steam/Proton.
+
+## Jogo de demonstração: Esquiva de Tinta
+
+```bash
+python -m jogo                          # só o jogo (teclado)
+python -m jogo --mudo                   # sem som
+python main.py --modo controle --jogo   # controle por gestos + jogo
+```
+
+Você é uma gota de tinta presa numa tela de pintura e precisa desviar dos ataques do **Borrão**, uma mancha de tinta com cara de poucos amigos. Cada fase acaba quando a paciência dele se esgota; vencendo as 5 fases, você vence o Borrão.
+
+| Tecla | Gesto no modo controle | Efeito |
+|---|---|---|
+| Setas ou WASD | mover a mão | move a gota |
+| `Z` segurado (ou Shift) | pinça | foco: movimento lento e preciso, mostra o ponto de colisão |
+| `Z` ou Enter | pinça | confirma nos menus |
+| `X` | paz | escudo que absorve a tinta por 0,8 s (recarga de 5 s) |
+| `C` ou Esc | punho | pausa e despausa |
+| `P` | mão sai da câmera | só pausa |
+
+- **Fases:** Garoa, Na mira, Pinceladas, Redemoinho e Obra-prima. Cada uma combina ataques diferentes (chuva, tiros mirados, pinceladas com uma abertura, respingos que explodem e um redemoinho), e a tinta fica mais rápida a cada fase.
+- **Avisos:** antes dos tiros e dos respingos, uma seta ou um alvo mostra de onde vem o ataque.
+- **Pontos:** sobreviver soma pontos. As gotas douradas valem 100 e aumentam o multiplicador (até x5), e levar dano zera o multiplicador.
+- **Dificuldades:** Fácil (5 vidas, tinta mais lenta, recomendado para gestos), Normal (3 vidas) e Difícil (2 vidas). O recorde de cada uma fica em `jogo/recordes.json`.
+- **Pausa automática:** o jogo pausa sozinho quando a janela perde o foco, porque nesse caso as teclas do controle deixam de chegar.
+
+No Linux, o jogo abre pelo XWayland (`SDL_VIDEODRIVER=x11`) para receber as teclas do `pynput`. A arte é feita só com formas geométricas e os sons são sintetizados na hora, então o jogo não depende de arquivos de terceiros.
 
 ## Exemplos (`desenho_no_ar/samples/`)
 
@@ -81,8 +152,21 @@ Segue a separação do Fruit Ninja da Aula 12:
 | Arquivo | Responsabilidade |
 |---|---|
 | `maos.py` | visão computacional: captura dos 21 landmarks e medidas derivadas (dedos estendidos, distância da pinça) |
-| `logica.py` | regras e estado: gestos, traços, cores, espessura, desfazer, botões e perda da mão |
-| `visual.py` | desenho da tela: câmera, desenho, barra de ferramentas e HUD |
-| `main.py` | laço principal e argumentos de linha de comando |
+| `logica.py` | regras do modo desenho: gestos, traços, cores, espessura, desfazer, botões e perda da mão |
+| `visual.py` | tela do modo desenho: câmera, desenho, barra de ferramentas e HUD |
+| `controle.py` | regras do modo controle: direcional virtual, gestos de ação, armar/desarmar, calibração |
+| `teclado.py` | envio das teclas ao sistema (aperta e solta só o que mudou) |
+| `visual_controle.py` | tela do modo controle: direcional, teclas acesas, contagem e avisos |
+| `ver_teclas.py` | janela de teste que mostra as teclas recebidas |
+| `main.py` | laço principal, escolha do modo (`--modo`) e argumentos de linha de comando |
+| `jogo/logica.py` | regras do jogo: jogador, gotas, escudo, pontos, fases, pausa e recorde (sem pygame) |
+| `jogo/ataques.py` | os ataques do Borrão e o roteiro das 5 fases |
+| `jogo/visual.py` | tela do jogo em pygame: Borrão, arena, HUD e menus |
+| `jogo/sons.py` | efeitos sonoros sintetizados com numpy |
+| `jogo/main.py` | laço do jogo e leitura do teclado |
+
+O `maos.py` é o mesmo da C2 e não mudou: os dois modos usam a mesma visão computacional e só trocam as regras e a tela. O jogo segue a mesma separação entre regras e tela, e não conhece a câmera: ele recebe só teclas, como qualquer outro jogo.
+
+Com `--gravar saida.mp4`, a tela processada é salva em vídeo, o que ajuda a gravar a demonstração.
 
 O modelo `hand_landmarker.task` (Google/MediaPipe, Apache 2.0) já está no repositório e é baixado automaticamente caso não exista.
