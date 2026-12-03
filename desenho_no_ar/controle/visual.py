@@ -82,6 +82,8 @@ def _painel(img, ctl, fps):
            (460, h - 52), 0.55, CINZA)
     if ctl.direcao == "apontar":
         dica = "a: armar/desarmar | aponte o indicador para mover | q: sair"
+    elif ctl.direcao == "ambos":
+        dica = "a: armar | aponte para mover | pinca/paz/punho arrastando tambem move | q: sair"
     else:
         dica = "a: armar/desarmar | k: calibrar centro na mao | q: sair"
     if ctl.tecla_sem_mao:
@@ -106,10 +108,10 @@ def desenhar(frame, ctl, mao, fps):
         cv2.line(saida, tuple(p[4]), tuple(p[8]), cor, 2, cv2.LINE_AA)
         for i in (4, 8, 12, 16, 20):
             cv2.circle(saida, tuple(p[i]), 5, cor, -1, cv2.LINE_AA)
-    if ctl.direcao == "apontar":
-        _apontador(saida, ctl, mao)
+    if ctl.direcao == "posicao" or (ctl.direcao == "ambos" and ctl.ancorado):
+        _joystick(saida, ctl)       # no ambos, o circulo nasce onde o gesto comecou
     else:
-        _joystick(saida, ctl)
+        _apontador(saida, ctl, mao)
     _painel(saida, ctl, fps)
     if ctl.estado == Estado.CONTAGEM:
         _contagem(saida, ctl)

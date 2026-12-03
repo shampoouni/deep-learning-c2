@@ -107,6 +107,7 @@ python main.py --modo controle --mapa wasd     # WASD + Z/X/C
 python main.py --modo controle --sem-teclado   # só mostra, não envia teclas
 python main.py --modo controle --jogo          # abre junto o jogo de demonstração
 python main.py --modo controle --direcao apontar   # direção pelo indicador
+python main.py --modo controle --direcao ambos     # aponta ou arrasta um gesto
 ```
 
 A posição da mão em relação a um ponto neutro funciona como um direcional. O ponto usado é a base do dedo médio, que quase não se move quando os dedos fazem gestos.
@@ -122,6 +123,8 @@ A posição da mão em relação a um ponto neutro funciona como um direcional. 
 | Mão fora da imagem | todas as teclas são soltas e um aviso aparece |
 
 Com `--direcao apontar`, a mão fica parada e a direção vem do indicador: estique só ele e aponte, girando o pulso. As setas reagem no primeiro quadro, e uma seta verde na tela mostra a direção lida. Esse modo pede menos movimento e é mais preciso em jogos de desviar; a desvantagem é que não dá para mover e fazer pinça ao mesmo tempo.
+
+O `--direcao ambos` junta os dois jeitos: apontar o indicador move, e pinça, paz ou punho apertam a tecla e, se você arrastar a mão sem desfazer o gesto, também movem. O centro do arrasto é o ponto onde o gesto começou (o círculo aparece ali), então começar uma pinça nunca move nada sozinho e não é preciso calibrar. A mão aberta é a posição de descanso. Assim dá para segurar o foco do jogo (pinça) e andar ao mesmo tempo.
 
 Com `--tecla-sem-mao p`, o controle também toca a tecla `P` uma vez quando a mão some. O Esquiva de Tinta usa essa tecla para pausar, e o `--jogo` já liga essa opção.
 

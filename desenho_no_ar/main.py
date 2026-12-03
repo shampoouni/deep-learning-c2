@@ -8,6 +8,7 @@ Execucao:   pip install -r requirements.txt
             python main.py --modo controle --sem-teclado   (so visualiza)
             python main.py --modo controle --jogo  (abre junto o jogo de demonstracao)
             python main.py --modo controle --direcao apontar  (aponta o indicador)
+            python main.py --modo controle --direcao ambos    (aponta ou arrasta um gesto)
             python main.py --modo jogo      (so o jogo, pelo teclado; --mudo sem som)
 
 Teclas (desenho):  q/ESC sai | z desfaz | c limpa | s salva | + / - muda a espessura
@@ -157,9 +158,10 @@ def main():
     ap.add_argument("--altura", type=int, default=720)
     ap.add_argument("--mapa", choices=MAPAS, default="setas",
                     help="teclas de direcao no modo controle")
-    ap.add_argument("--direcao", choices=("posicao", "apontar"), default="posicao",
+    ap.add_argument("--direcao", choices=("posicao", "apontar", "ambos"), default="posicao",
                     help="modo controle: 'posicao' move a mao como um joystick; "
-                         "'apontar' usa a direcao do indicador (a mao fica parada)")
+                         "'apontar' usa a direcao do indicador (a mao fica parada); "
+                         "'ambos' junta os dois: aponta ou arrasta com pinca/paz/punho")
     ap.add_argument("--sem-teclado", action="store_true",
                     help="modo controle sem enviar teclas ao sistema")
     ap.add_argument("--gravar", type=str, default=None,

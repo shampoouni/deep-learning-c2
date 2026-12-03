@@ -11,6 +11,9 @@ Interacoes:
   * direcao "apontar": indicador esticado
     (os outros dedos dobrados) apontando ........ setas (8 direcoes); a mao
                                                   fica parada, so o pulso gira
+  * direcao "ambos": apontar move; pinca, paz e
+    punho arrastados tambem movem, a partir de
+    onde o gesto comecou ......................... mao aberta descansa
   * PINCA (polegar + indicador) ................. confirmar   (Z)
   * PAZ (indicador + medio estendidos) .......... cancelar    (X)
   * PUNHO (todos os dedos dobrados) ............. menu        (C)
@@ -74,9 +77,11 @@ ACAO_DO_GESTO = {Gesto.PINCA: "confirmar", Gesto.PAZ: "cancelar", Gesto.PUNHO: "
 class Controle:
     def __init__(self, largura, altura, mapa="setas", tecla_sem_mao=None, direcao="posicao"):
         self.w, self.h = largura, altura
-        self.direcao = direcao          # "posicao" (joystick) ou "apontar" (indicador)
+        self.direcao = direcao          # "posicao", "apontar" ou "ambos"
         self.apontamento = None         # vetor unitario do indicador (modo apontar)
         self._sem_apontar = 0
+        self.ancorado = False           # modo ambos: arrastando com pinca/paz/punho
+        self._sem_acao = 0
         self.escala = float(min(largura, altura))
         self.mapa = MAPAS[mapa]
         self.tecla_sem_mao = tecla_sem_mao
@@ -171,7 +176,8 @@ class Controle:
                     self._toque = DURACAO_TOQUE
             if not self.mao_presente:      # tolera falhas curtas do detector
                 self.posicao = self.apontamento = None
-                self._sem_apontar = 0
+                self._sem_apontar = self._sem_acao = 0
+                self.ancorado = False
                 self.direcoes.clear()
                 self.gesto = self._candidato = Gesto.NENHUM
                 self._quadros, self._pinca = 0, False
@@ -186,9 +192,36 @@ class Controle:
         bruto = self._classificar(mao)      # uma vez por quadro (a pinca tem histerese)
         if self.direcao == "apontar":
             self._atualizar_apontar(mao, bruto)
+        elif self.direcao == "ambos":
+            self._atualizar_ambos(mao, bruto)
         else:
             self._atualizar_direcoes()
         self._atualizar_gesto(bruto)
+
+    def _atualizar_ambos(self, mao, bruto):
+        """Apontar move; pinca, paz e punho apertam a tecla e, arrastando a
+        mao, tambem movem. O centro do arrasto e onde o gesto comecou, entao
+        comecar uma pinca nunca move nada sozinho. Mao aberta descansa."""
+        if bruto in ACAO_DO_GESTO:
+            self._sem_acao = 0
+            if not self.ancorado:
+                # ancora na posicao exata deste quadro (sem o atraso da
+                # suavizacao), senao a mao "chegando" contaria como arrasto
+                self.posicao = mao.pontos[PONTO_REFERENCIA].astype(np.float32)
+                self.neutro = self.posicao.copy()
+                self.ancorado = True
+                self.direcoes.clear()
+            self.apontamento = None
+            self._atualizar_direcoes()
+            return
+        self._sem_acao += 1
+        if self.ancorado:
+            if bruto != Gesto.APONTAR and self._sem_acao <= TOLERANCIA_APONTAR:
+                return              # falha curta do gesto: o arrasto continua
+            self.ancorado = False
+            self.direcoes.clear()
+            self._sem_apontar = TOLERANCIA_APONTAR
+        self._atualizar_apontar(mao, bruto)
 
     def deslocamento(self):
         """Vetor mao - neutro em unidades da imagem (None sem mao)."""
@@ -237,7 +270,7 @@ class Controle:
             return Gesto.PUNHO
         if mao.dedos == (True, True, False, False):
             return Gesto.PAZ
-        if self.direcao == "apontar" and mao.dedos == (True, False, False, False):
+        if self.direcao in ("apontar", "ambos") and mao.dedos == (True, False, False, False):
             return Gesto.APONTAR
         return Gesto.NENHUM
 
