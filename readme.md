@@ -2,10 +2,11 @@
 
 Projeto da disciplina de Visão Computacional (FAESA, 2026/2).
 
-A aplicação usa o **MediaPipe Hand Landmarker** (API Tasks) para rastrear a mão pela webcam ou por um vídeo. Ela tem dois modos:
+A aplicação usa o **MediaPipe Hand Landmarker** (API Tasks) para rastrear a mão pela webcam ou por um vídeo. Ela tem três modos:
 
 - **Desenho**: a ponta do indicador vira um pincel, e os gestos da mão desenham, apagam e acionam os botões de uma barra de ferramentas.
 - **Controle**: a mão vira um joystick virtual que envia teclas ao sistema operacional, para jogar qualquer jogo de teclado pelos gestos.
+- **Mouse**: a mão vira o mouse do computador, para desenhar em qualquer programa do desktop.
 
 Para demonstrar o modo controle, o projeto traz o **Esquiva de Tinta**, um jogo próprio de desviar de projéteis que só lê o teclado.
 
@@ -16,6 +17,7 @@ Os modos compartilham a mesma visão computacional (`visao/maos.py`) e só troca
 | Recurso | Onde |
 |---|---|
 | **Modo controle por gestos**: a mão vira um joystick virtual com 8 direções e 3 gestos de ação (pinça, paz e punho), enviados como teclas de verdade ao sistema | `controle/` |
+| **Mouse por gestos**: a mão move o cursor do sistema, a pinça segura o clique e a paz dá um clique direito, para desenhar em qualquer programa; com `p`, pinta direto por cima da tela | `mouse/` |
 | **Jogo de demonstração Esquiva de Tinta**: 5 fases, escudo, pontuação com multiplicador, recordes e pausa automática | `jogo/` |
 | **Exportar o desenho**: botão Salvar e tecla `s` geram um PNG com fundo transparente, com flash e miniatura de confirmação | `desenho/` |
 | **Gestos estáveis**: a borracha e os gestos do controle só valem depois de 3 quadros seguidos; as direções têm zona morta com histerese | `desenho/logica.py`, `controle/logica.py` |
@@ -28,10 +30,10 @@ Os modos compartilham a mesma visão computacional (`visao/maos.py`) e só troca
 |---|---|
 | Captura de vídeo em tempo real | webcam pelo OpenCV (`--camera`), ou um vídeo gravado (`--video`) |
 | Modelo de classificação, detecção ou rastreamento | MediaPipe Hand Landmarker, que rastreia os 21 pontos da mão |
-| Pelo menos dois comandos | desenho: pinça, paz e cursor parado nos botões; controle: 8 direções, pinça, paz e punho |
-| Resposta visual | traço e borracha na tela e anel de progresso nos botões; no controle, direcional e teclas acesas |
-| Comportamento quando a detecção falha | aviso "Mao nao detectada", traço encerrado, teclas soltas e jogo pausado |
-| Indicação do estado atual | DESENHANDO, APAGANDO, CURSOR e SEM MAO no desenho; DESARMADO, ARMANDO e ARMADO no controle |
+| Pelo menos dois comandos | desenho: pinça, paz e cursor parado nos botões; controle: 8 direções, pinça, paz e punho; mouse: mover, pinça e paz |
+| Resposta visual | traço e borracha na tela e anel de progresso nos botões; no controle, direcional e teclas acesas; no mouse, o próprio cursor e a bolinha na janela |
+| Comportamento quando a detecção falha | aviso "Mao nao detectada", traço encerrado, teclas e botões do mouse soltos e jogo pausado |
+| Indicação do estado atual | DESENHANDO, APAGANDO, CURSOR e SEM MAO no desenho; DESARMADO, ARMANDO e ARMADO no controle; MOUSE ATIVO, PINTANDO NA TELA e PAUSADO no mouse |
 | Instruções para executar | este README |
 
 ## O que é preciso para rodar
@@ -145,6 +147,46 @@ Para conferir se as teclas estão saindo, rode `python controle/ver_teclas.py` e
 
 As teclas vão para a janela em foco, pelo [`pynput`](https://pypi.org/project/pynput/). No Windows e no macOS funciona direto (no macOS é preciso liberar o terminal em *Acessibilidade*). No Linux com Wayland, o `pynput` só alcança janelas XWayland, que é o caso da maioria dos jogos rodando pela Steam/Proton.
 
+## Mouse por gestos
+
+```bash
+python main.py --modo mouse                 # a mão move o cursor do computador
+python main.py --modo mouse --sem-teclado   # só mostra, não mexe no mouse
+python main.py --modo mouse --pintar        # já começa pintando por cima da tela
+```
+
+A mão vira o mouse do computador, então dá para desenhar em qualquer programa (Krita, GIMP, um quadro branco no navegador), clicar e arrastar janelas. A janela da câmera fica pequena (640 px) para não cobrir o que você está desenhando: ela mostra a área ativa, uma bolinha onde a mão está e o estado.
+
+| Gesto | Efeito |
+|---|---|
+| Mão dentro do retângulo verde (área ativa) | move o cursor; o retângulo corresponde à tela inteira |
+| Pinça (polegar + indicador juntos) | segura o botão esquerdo: desenha ou arrasta |
+| Paz (indicador + médio estendidos) | um clique direito |
+| Mão fora da imagem | solta o botão; o cursor fica parado e o mouse de verdade volta a funcionar normalmente |
+
+Teclas na janela da câmera: `a` pausa e volta, `p` liga e desliga a pintura na tela, `q` sai. Ao sair, o botão é sempre solto.
+
+### Pintar por cima da tela
+
+Com `p` (ou `--pintar`), a mão pinta numa camada transparente que fica **por cima de todas as janelas**. Nesse modo só a bolinha aparece na tela: o cursor de verdade não é usado e nada é clicado, e os cliques do mouse real atravessam a camada para as janelas de baixo.
+
+| Gesto ou tecla | Efeito |
+|---|---|
+| Pinça | pinta |
+| Paz | desfaz o último traço |
+| `c` / `z` | limpa tudo / desfaz |
+| `n` | troca a cor (vermelho, azul, verde, amarelo, branco) |
+| `s` | salva o desenho como PNG transparente em `desenho_no_ar/desenhos/` |
+| `p` | volta ao mouse normal (os traços continuam na tela) |
+
+A camada usa o protocolo *layer-shell* do Wayland (Hyprland, Sway, KDE) e roda como um processo separado com o Python do sistema, porque precisa do GTK: no Arch, `sudo pacman -S python-gobject gtk-layer-shell`. Em outros sistemas a pintura avisa que não está disponível e o modo mouse continua funcionando.
+
+- **Bolinha estável:** o cursor segue a base do indicador, que quase não se move ao fechar a pinça, então o traço começa exatamente onde o cursor estava.
+- **Sem tremor e sem atraso:** a posição passa por um filtro *One Euro* (Casiez, Roussel e Vogel, 2012), que suaviza muito com a mão parada e quase nada com a mão rápida.
+- **Cliques confirmados:** a pinça aperta e solta depois de 2 quadros seguidos, e a paz precisa de 3, para uma detecção falsa não clicar.
+
+No Windows, no macOS e no Linux com X11, o cursor é movido pelo `pynput`. No Linux com Wayland (Hyprland, GNOME, KDE), programas comuns não podem mover o cursor; por isso o modo cria um mouse virtual pelo `/dev/uinput`, sem nenhuma biblioteca extra. Para isso o usuário precisa estar no grupo `input` (`sudo usermod -aG input $USER` e entrar de novo na sessão).
+
 ## Jogo de demonstração: Esquiva de Tinta
 
 ```bash
@@ -189,13 +231,14 @@ desenho_no_ar/
 ├── visao/               maos.py + modelo hand_landmarker.task
 ├── desenho/             modo desenho
 ├── controle/            modo controle por gestos
+├── mouse/               modo mouse por gestos
 ├── jogo/                jogo de demonstração Esquiva de Tinta
 └── samples/             vídeo de teste e resultado processado
 ```
 
 | Arquivo | Responsabilidade |
 |---|---|
-| `main.py` | laço principal, escolha do modo (`--modo desenho`, `controle` ou `jogo`) e argumentos de linha de comando |
+| `main.py` | laço principal, escolha do modo (`--modo desenho`, `controle`, `mouse` ou `jogo`) e argumentos de linha de comando |
 | `visao/maos.py` | visão computacional: captura dos 21 landmarks e medidas derivadas (dedos estendidos, distância da pinça) |
 | `desenho/logica.py` | regras do modo desenho: gestos, traços, cores, espessura, desfazer, salvar, botões e perda da mão |
 | `desenho/visual.py` | tela do modo desenho: câmera, desenho, barra de ferramentas e HUD |
@@ -203,6 +246,11 @@ desenho_no_ar/
 | `controle/teclado.py` | envio das teclas ao sistema (aperta e solta só o que mudou) |
 | `controle/visual.py` | tela do modo controle: direcional, teclas acesas, contagem e avisos |
 | `controle/ver_teclas.py` | janela de teste que mostra as teclas recebidas |
+| `mouse/logica.py` | regras do modo mouse: área ativa, filtro One Euro, pinça e clique direito |
+| `mouse/ponteiro.py` | move o cursor do sistema (uinput no Wayland, pynput nos outros) |
+| `mouse/visual.py` | janela pequena do modo mouse: área ativa, bolinha e estado |
+| `mouse/pintura.py` | abre a camada de pintura e manda os comandos para ela |
+| `mouse/sobreposicao.py` | camada transparente por cima da tela (GTK + layer-shell) |
 | `jogo/logica.py` | regras do jogo: jogador, gotas, escudo, pontos, fases, pausa e recorde (sem pygame) |
 | `jogo/ataques.py` | os ataques do Borrão e o roteiro das 5 fases |
 | `jogo/visual.py` | tela do jogo em pygame: Borrão, arena, HUD e menus |

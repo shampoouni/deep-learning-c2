@@ -10,9 +10,13 @@ Execucao:   pip install -r requirements.txt
             python main.py --modo controle --direcao apontar  (aponta o indicador)
             python main.py --modo controle --direcao ambos    (aponta ou arrasta um gesto)
             python main.py --modo jogo      (so o jogo, pelo teclado; --mudo sem som)
+            python main.py --modo mouse     (mao vira o mouse: desenhe em qualquer programa)
+            python main.py --modo mouse --pintar  (pinta por cima da tela)
 
 Teclas (desenho):  q/ESC sai | z desfaz | c limpa | s salva | + / - muda a espessura
 Teclas (controle): q/ESC sai | a arma/desarma | k calibra o centro
+Teclas (mouse):    q/ESC sai | a pausa/volta | p pinta na tela
+                   (pintando: c limpa | z desfaz | n troca a cor | s salva)
 
 Creditos: modelo hand_landmarker.task do MediaPipe (Google, Apache 2.0).
 Estrutura inspirada no Fruit Ninja da Aula 12: visao/ (maos.py) e, em cada
@@ -33,6 +37,10 @@ from controle.logica import Controle, MAPAS
 from desenho.logica import Aplicacao
 from visao.maos import RastreadorMao
 from controle.teclado import Teclado
+from mouse import visual as visual_mouse
+from mouse.logica import MouseGestos
+from mouse.pintura import Pintura
+from mouse.ponteiro import Ponteiro
 
 
 def formato(cap):
@@ -146,7 +154,75 @@ class ModoControle:
         self.teclado.soltar_tudo()      # nunca deixa uma tecla presa
 
 
-MODOS = {"desenho": ModoDesenho, "controle": ModoControle}
+class ModoMouse:
+    titulo = "Desenho no Ar - Mouse por gestos"
+
+    def __init__(self, w, h, args):
+        self.ms = MouseGestos(w, h)
+        self.ponteiro = Ponteiro(enviar=not args.sem_teclado)
+        print(self.ponteiro.erro or "Mouse controlado via %s" % self.ponteiro.nome)
+        self.pintura = None             # camada transparente, aberta na 1a vez que pinta
+        self._bolinha_visivel = False
+        if args.pintar:
+            self._alternar_pintura()
+
+    def _alternar_pintura(self):
+        if self.pintura is None:
+            self.pintura = Pintura()
+        if not self.pintura.disponivel:
+            print(self.pintura.erro or "A camada de pintura fechou.")
+            self.ms._avisar("Pintar na tela indisponivel (veja o terminal)")
+            return
+        self.ms.alternar_pintura()
+        if not self.ms.pintando:
+            self._esconder_bolinha()
+
+    def _esconder_bolinha(self):
+        if self._bolinha_visivel:
+            self.pintura.esconder()
+            self._bolinha_visivel = False
+
+    def quadro(self, frame, mao, dt, fps):
+        self.ms.atualizar(mao, dt)
+        cursor = self.ms.cursor
+        if self.ms.pintando:            # pinta na camada; o cursor de verdade fica livre
+            for pedido in self.ms.pedidos:
+                if pedido == "desfazer":
+                    self.pintura.desfazer()
+            if self.ms.ativo and mao is not None and cursor is not None:
+                self.pintura.ponto(cursor[0], cursor[1], self.ms.pincel)
+                self._bolinha_visivel = True
+            elif not self.ms.mao_presente or not self.ms.ativo:
+                self._esconder_bolinha()
+        elif self.ms.ativo and mao is not None and cursor is not None:
+            self.ponteiro.mover(*cursor)
+        self.ms.pedidos.clear()
+        self.ponteiro.sincronizar(self.ms.botoes)
+        cor = self.pintura.nome_cor if self.pintura else None
+        return visual_mouse.desenhar(frame, self.ms, mao, fps, self.ponteiro.nome, cor)
+
+    def tecla(self, t):
+        if t == ord("a"):
+            self.ms.alternar()
+        elif t == ord("p"):
+            self._alternar_pintura()
+        elif self.ms.pintando and t == ord("c"):
+            self.pintura.limpar()
+        elif self.ms.pintando and t == ord("z"):
+            self.pintura.desfazer()
+        elif self.ms.pintando and t == ord("n"):
+            self.pintura.proxima_cor()
+        elif self.ms.pintando and t == ord("s"):
+            caminho = self.pintura.salvar()
+            self.ms._avisar("Salvo em desenhos/" + os.path.basename(caminho))
+
+    def fechar(self):
+        self.ponteiro.fechar()          # solta os botoes e remove o mouse virtual
+        if self.pintura is not None:
+            self.pintura.fechar()
+
+
+MODOS = {"desenho": ModoDesenho, "controle": ModoControle, "mouse": ModoMouse}
 
 
 def main():
@@ -163,7 +239,7 @@ def main():
                          "'apontar' usa a direcao do indicador (a mao fica parada); "
                          "'ambos' junta os dois: aponta ou arrasta com pinca/paz/punho")
     ap.add_argument("--sem-teclado", action="store_true",
-                    help="modo controle sem enviar teclas ao sistema")
+                    help="modos controle e mouse: so mostra, sem enviar teclas nem mover o mouse")
     ap.add_argument("--gravar", type=str, default=None,
                     help="salva a tela processada em um .mp4")
     ap.add_argument("--jogo", action="store_true",
@@ -171,12 +247,16 @@ def main():
     ap.add_argument("--tecla-sem-mao", type=str, default=None,
                     help="modo controle: tecla tocada uma vez quando a mao some "
                          "(com --jogo, o padrao e 'p', que pausa o jogo)")
+    ap.add_argument("--pintar", action="store_true",
+                    help="modo mouse: ja comeca pintando na tela (tecla p liga/desliga)")
     ap.add_argument("--mudo", action="store_true", help="modo jogo: sem efeitos sonoros")
     args = ap.parse_args()
     if args.modo == "jogo":     # o jogo nao usa camera: so le o teclado
         from jogo.main import main as jogar
         jogar(["--mudo"] if args.mudo else [])
         return
+    if args.pintar and args.modo != "mouse":
+        ap.error("--pintar so funciona com --modo mouse")
     if args.jogo and args.modo != "controle":
         ap.error("--jogo so funciona com --modo controle")
     if args.jogo and args.tecla_sem_mao is None:

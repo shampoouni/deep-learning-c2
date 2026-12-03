@@ -29,6 +29,18 @@ Teclas: `z` desfaz, `c` limpa, `s` salva (PNG transparente em `desenhos/`), `q` 
 
 Teclas na janela: `a` arma/desarma (contagem de 3 s para focar o jogo), `k` calibra o centro, `q` sai.
 
+## Mouse por gestos
+
+    python main.py --modo mouse
+
+A mao move o cursor do computador (o retangulo verde da camera corresponde a tela inteira),
+a pinca segura o botao esquerdo e a paz da um clique direito: desenhe em qualquer programa.
+Tirar a mao da camera solta o botao e libera o mouse. Teclas: `a` pausa, `q` sai.
+Com `p` (ou `--pintar`) a mao pinta numa camada transparente por cima de todas as janelas:
+pinca pinta, paz desfaz; `c` limpa, `n` troca a cor, `s` salva PNG. Precisa de Wayland com
+layer-shell e de python-gobject + gtk-layer-shell no sistema.
+No Wayland usa um mouse virtual pelo /dev/uinput (usuario no grupo `input`).
+
 ## Jogo de demonstracao: Esquiva de Tinta
 
     python main.py --modo jogo              # so o jogo (teclado)
@@ -37,7 +49,8 @@ Teclas na janela: `a` arma/desarma (contagem de 3 s para focar o jogo), `k` cali
 Setas/WASD movem, Z segurado foca (lento), X ativa o escudo, C/Esc pausam e P so pausa
 (o controle toca P quando a mao some). Sobreviva as 5 fases do Borrao.
 
-Pastas: `visao/` (maos.py e o modelo, comum aos modos), `desenho/` e `controle/` (cada uma
-com `logica.py` e `visual.py`; o controle tem tambem `teclado.py` e `ver_teclas.py`) e `jogo/`
+Pastas: `visao/` (maos.py e o modelo, comum aos modos), `desenho/`, `controle/` e `mouse/` (cada uma
+com `logica.py` e `visual.py`; o controle tem tambem `teclado.py` e `ver_teclas.py`, e o mouse
+`ponteiro.py`) e `jogo/`
 (jogo de demonstracao). So o `main.py` fica fora: ele e o ponto de entrada (`--modo`).
 O modelo `visao/hand_landmarker.task` e baixado automaticamente se nao existir.
