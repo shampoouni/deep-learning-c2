@@ -78,13 +78,29 @@ def _hud(img, app, fps):
     h = app.h
     _caixa(img, 0, h - 62, app.w, h, 0.6)
     _texto(img, app.estado.value, (14, h - 36), 0.8, COR_ESTADO[app.estado], 2)
-    _texto(img, "espessura %d | tracos %d | %.0f fps" % (app.espessura, app.tracos, fps),
-           (260, h - 36), 0.6)
+    _texto(img, "espessura %d | tracos %d | salvos %d | %.0f fps"
+           % (app.espessura, app.tracos, app.salvos, fps), (260, h - 36), 0.6)
     _texto(img, "PINCA: desenhar | PAZ (2 dedos): borracha | cursor parado no botao: acionar"
-                " | teclas: z desfaz, c limpa, q sai",
+                " | teclas: z desfaz, c limpa, s salva, q sai",
            (14, h - 12), 0.45, CINZA)
     if app.msg_tempo > 0:
         _texto(img, app.mensagem, (14, ALTURA_BARRA + 30), 0.8, VERDE, 2)
+
+
+def _miniatura(img, app):
+    """Confirmacao do Salvar: miniatura do desenho salvo no canto da tela."""
+    if app.t_miniatura <= 0 or app.miniatura is None:
+        return
+    mw, mh = app.w // 4, app.h // 4
+    mini = cv2.resize(app.miniatura, (mw, mh), interpolation=cv2.INTER_AREA)
+    quadro = np.full_like(mini, 45)                 # fundo cinza: tinta branca aparece
+    tinta = mini.max(axis=2) > 10
+    quadro[tinta] = mini[tinta]
+    x1, y1 = app.w - 16, app.h - 62 - 16            # logo acima do HUD
+    x0, y0 = x1 - mw, y1 - mh
+    img[y0:y1, x0:x1] = quadro
+    cv2.rectangle(img, (x0 - 2, y0 - 2), (x1 + 1, y1 + 1), BRANCO, 2)
+    _texto(img, "desenho salvo (%d)" % app.salvos, (x0, y0 - 10), 0.55, VERDE, 1)
 
 
 def _aviso_sem_mao(img, app):
@@ -102,6 +118,10 @@ def desenhar(frame, app, mao, fps):
     _barra(saida, app)
     _mao(saida, mao, app)
     _hud(saida, app, fps)
+    _miniatura(saida, app)
     if app.estado == Estado.SEM_MAO:
         _aviso_sem_mao(saida, app)
+    if app.t_flash > 0:                            # "flash" de foto ao salvar
+        a = 0.6 * app.t_flash / logica.TEMPO_FLASH
+        saida = cv2.addWeighted(saida, 1 - a, np.full_like(saida, 255), a, 0)
     return saida

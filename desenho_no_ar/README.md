@@ -10,8 +10,10 @@ Aplicacao com MediaPipe Hand Landmarker (API Tasks). A ponta do indicador vira u
 | Pinca (polegar + indicador) | desenha |
 | Paz (indicador + medio estendidos) | borracha |
 | Mao aberta | move o cursor |
-| Cursor parado ~1 s sobre um botao | muda cor/espessura, desfaz, limpa |
+| Cursor parado ~1 s sobre um botao | muda cor/espessura, desfaz, limpa, salva |
 | Mao fora da imagem | traco encerrado, cursor some, aviso na tela |
+
+Teclas: `z` desfaz, `c` limpa, `s` salva (PNG transparente em `desenhos/`), `q` sai.
 
 ## Modo controle (C3)
 

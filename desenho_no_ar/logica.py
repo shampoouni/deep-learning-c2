@@ -6,11 +6,14 @@ na janela (isso e visual.py) e nao usa MediaPipe (isso e maos.py).
 
 Interacoes:
   * PINCA (polegar + indicador juntos) ........ desenha com a ponta do indicador
-  * PAZ (indicador + medio estendidos) ........ borracha
+  * PAZ (indicador + medio estendidos) ........ borracha (vale apos 3 quadros seguidos)
   * mao aberta / qualquer outra pose .......... apenas move o cursor
   * cursor parado sobre um botao da barra ..... aciona o botao (dwell de 0,9 s)
+  * botao Salvar ou tecla s ................... exporta o desenho em desenhos/ (PNG)
   * mao some do video ......................... traco e encerrado, cursor some
 """
+import os
+import time
 from collections import deque
 from dataclasses import dataclass
 from enum import Enum
@@ -24,6 +27,10 @@ TEMPO_DWELL = 0.9             # segundos sobre o botao para aciona-lo
 SUAVIZACAO = 0.55             # 0..1, maior = segue a mao mais de perto
 PINCA_FECHAR = 0.32           # histerese: fecha abaixo deste valor...
 PINCA_ABRIR = 0.50            # ...e so abre acima deste (evita tremer)
+QUADROS_PAZ = 3               # quadros seguidos para ligar/desligar a borracha
+TEMPO_MINIATURA = 2.5         # segundos que a miniatura do desenho salvo fica na tela
+TEMPO_FLASH = 0.25            # "flash" de foto ao salvar
+PASTA_DESENHOS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "desenhos")
 
 CORES = [
     ("vermelho", (60, 60, 255)),
@@ -75,6 +82,11 @@ class Aplicacao:
         self.travado = False        # evita repetir a acao sem sair do botao
         self.mensagem = ""
         self.msg_tempo = 0.0
+        self._quadros_paz = 0       # quadros seguidos com a pose de borracha mudada
+        self.salvos = 0
+        self.miniatura = None       # copia do ultimo desenho salvo (mostrada na tela)
+        self.t_miniatura = 0.0
+        self.t_flash = 0.0
         self.botoes = self._criar_botoes()
 
     # ------------------------------------------------------------ propriedades
@@ -94,7 +106,8 @@ class Aplicacao:
     def _criar_botoes(self):
         itens = [("cor:%d" % i, "", c) for i, (_, c) in enumerate(CORES)]
         itens += [("menos", "-", None), ("mais", "+", None),
-                  ("desfazer", "Desf.", None), ("limpar", "Limpar", None)]
+                  ("desfazer", "Desf.", None), ("limpar", "Limpar", None),
+                  ("salvar", "Salvar", None)]
         largura = self.w / len(itens)
         m = 6
         botoes = []
@@ -117,6 +130,8 @@ class Aplicacao:
             self.desfazer()
         elif acao == "limpar":
             self.limpar()
+        elif acao == "salvar":
+            self.salvar()
 
     def _avisar(self, texto):
         self.mensagem, self.msg_tempo = texto, 1.5
@@ -137,6 +152,30 @@ class Aplicacao:
             self._salvar_historico()
             self.canvas[:] = 0
             self._avisar("Tela limpa (desfaca para voltar)")
+
+    def salvar(self):
+        """Exporta o desenho como PNG com fundo transparente em desenhos/."""
+        tinta = self.canvas.max(axis=2) > 30         # mesmo criterio usado na tela
+        if not tinta.any():
+            self._avisar("Nada para salvar")
+            return None
+        os.makedirs(PASTA_DESENHOS, exist_ok=True)
+        base = time.strftime("desenho_%Y-%m-%d_%H-%M-%S")
+        nome, n = base + ".png", 1
+        while os.path.exists(os.path.join(PASTA_DESENHOS, nome)):
+            n += 1
+            nome = "%s_%d.png" % (base, n)
+        caminho = os.path.join(PASTA_DESENHOS, nome)
+        imagem = cv2.cvtColor(self.canvas, cv2.COLOR_BGR2BGRA)
+        imagem[..., 3] = np.where(tinta, 255, 0)
+        if not cv2.imwrite(caminho, imagem):
+            self._avisar("Erro ao salvar o desenho")
+            return None
+        self.salvos += 1
+        self.miniatura = self.canvas.copy()
+        self.t_miniatura, self.t_flash = TEMPO_MINIATURA, TEMPO_FLASH
+        self._avisar("Salvo em desenhos/" + nome)
+        return caminho
 
     def mais_espessura(self, delta):
         self.espessura = int(np.clip(self.espessura + delta, 2, 40))
@@ -178,6 +217,8 @@ class Aplicacao:
 
     def atualizar(self, mao, dt):
         self.msg_tempo = max(0.0, self.msg_tempo - dt)
+        self.t_miniatura = max(0.0, self.t_miniatura - dt)
+        self.t_flash = max(0.0, self.t_flash - dt)
 
         # ---- comportamento quando a mao NAO e detectada
         if mao is None:
@@ -188,6 +229,7 @@ class Aplicacao:
                 self._reset_dwell()
                 self.cursor = None
                 self.pinca = self.paz = False
+                self._quadros_paz = 0
                 self.estado = Estado.SEM_MAO
             return
         self.sem_mao = 0
@@ -195,7 +237,10 @@ class Aplicacao:
         # ---- interpretacao do gesto
         d = mao.distancia_pinca()
         self.pinca = d < (PINCA_ABRIR if self.pinca else PINCA_FECHAR)
-        self.paz = (not self.pinca) and mao.dedos == (True, True, False, False)
+        if self.pinca:                  # a pinca manda: borracha desliga na hora
+            self.paz, self._quadros_paz = False, 0
+        else:
+            self._atualizar_paz(mao.dedos == (True, True, False, False))
 
         if self.paz:
             self._suavizar((mao.indicador + mao.medio) / 2)
@@ -220,6 +265,16 @@ class Aplicacao:
         else:
             self.estado = Estado.PARADO
             self._encerrar_traco()
+
+    def _atualizar_paz(self, pose):
+        """A borracha so liga (ou desliga) depois de QUADROS_PAZ quadros seguidos
+        com a pose nova: um quadro mal classificado nao apaga nem corta o traco."""
+        if pose == self.paz:
+            self._quadros_paz = 0
+            return
+        self._quadros_paz += 1
+        if self._quadros_paz >= QUADROS_PAZ:
+            self.paz, self._quadros_paz = pose, 0
 
     def _atualizar_dwell(self, dt):
         alvo = next((b for b in self.botoes if b.contem(self.cursor)), None)

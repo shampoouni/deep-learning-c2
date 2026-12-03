@@ -9,7 +9,32 @@ A aplicação usa o **MediaPipe Hand Landmarker** (API Tasks) para rastrear a m�
 
 Para demonstrar o modo controle, o projeto traz o **Esquiva de Tinta**, um jogo próprio de desviar de projéteis que só lê o teclado.
 
-## Requisitos
+## Da C2 para a C3
+
+A C3 retoma o projeto da C2. A visão computacional (`maos.py`) é a mesma; a evolução está nas regras, na tela e nos recursos novos.
+
+| O que mudou | Onde |
+|---|---|
+| **Modo controle por gestos**: a mão vira um joystick virtual com 8 direções e 3 gestos de ação (pinça, paz e punho), enviados como teclas de verdade ao sistema | `controle.py`, `teclado.py`, `visual_controle.py` |
+| **Jogo de demonstração Esquiva de Tinta**: 5 fases, escudo, pontuação com multiplicador, recordes e pausa automática | `jogo/` |
+| **Exportar o desenho**: botão Salvar e tecla `s` geram um PNG com fundo transparente, com flash e miniatura de confirmação | `logica.py`, `visual.py` |
+| **Gestos mais estáveis**: a borracha e os gestos do controle só valem depois de 3 quadros seguidos; as direções têm zona morta com histerese | `logica.py`, `controle.py` |
+| **Perda da detecção**: no controle, as teclas são soltas, um aviso aparece e a tecla `P` pausa o jogo; o jogo também pausa quando a janela perde o foco | `controle.py`, `jogo/` |
+| **Robustez**: mensagens de câmera por sistema operacional, encerramento seguro com Ctrl+C (sem tecla presa) e `--gravar` para gravar a demonstração | `main.py` |
+
+Requisitos mínimos da C3 e onde cada um aparece:
+
+| Requisito | Como o projeto atende |
+|---|---|
+| Captura de vídeo em tempo real | webcam pelo OpenCV (`--camera`), ou um vídeo gravado (`--video`) |
+| Modelo de classificação, detecção ou rastreamento | MediaPipe Hand Landmarker, que rastreia os 21 pontos da mão |
+| Pelo menos dois comandos | desenho: pinça, paz e cursor parado nos botões; controle: 8 direções, pinça, paz e punho |
+| Resposta visual | traço e borracha na tela e anel de progresso nos botões; no controle, direcional e teclas acesas |
+| Comportamento quando a detecção falha | aviso "Mao nao detectada", traço encerrado, teclas soltas e jogo pausado |
+| Indicação do estado atual | DESENHANDO, APAGANDO, CURSOR e SEM MAO no desenho; DESARMADO, ARMANDO e ARMADO no controle |
+| Instruções para executar | este README |
+
+## O que é preciso para rodar
 
 - **Python 3.11** (versão em que a aplicação foi testada)
 - Webcam, ou um vídeo de entrada (há um em `desenho_no_ar/samples/`)
@@ -65,12 +90,14 @@ python main.py --largura 640 --altura 360
 | Gesto | Efeito |
 |---|---|
 | Pinça (polegar + indicador juntos) | desenha |
-| Paz (indicador + médio estendidos) | borracha |
+| Paz (indicador + médio estendidos) | borracha (liga depois de 3 quadros seguidos, para um quadro mal detectado não apagar nada) |
 | Mão aberta | apenas move o cursor |
-| Cursor parado ~1 s sobre um botão da barra | troca a cor, muda a espessura, desfaz ou limpa |
+| Cursor parado ~1 s sobre um botão da barra | troca a cor, muda a espessura, desfaz, limpa ou salva |
 | Mão fora da imagem | o traço é encerrado, o cursor some e um aviso aparece |
 
-Teclas: `q` ou `ESC` sai, `z` desfaz, `c` limpa, `+` e `-` mudam a espessura.
+Teclas: `q` ou `ESC` sai, `z` desfaz, `c` limpa, `s` salva, `+` e `-` mudam a espessura.
+
+O **Salvar** exporta o desenho como PNG com fundo transparente na pasta `desenho_no_ar/desenhos/`. A tela pisca como uma foto e uma miniatura do desenho salvo aparece no canto por alguns segundos.
 
 ## Modo controle por gestos (C3)
 

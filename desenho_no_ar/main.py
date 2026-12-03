@@ -8,7 +8,7 @@ Execucao:   pip install -r requirements.txt
             python main.py --modo controle --sem-teclado   (so visualiza)
             python main.py --modo controle --jogo  (abre junto o jogo de demonstracao)
 
-Teclas (desenho):  q/ESC sai | z desfaz | c limpa | + / - muda a espessura
+Teclas (desenho):  q/ESC sai | z desfaz | c limpa | s salva | + / - muda a espessura
 Teclas (controle): q/ESC sai | a arma/desarma | k calibra o centro
 
 Creditos: modelo hand_landmarker.task do MediaPipe (Google, Apache 2.0).
@@ -97,6 +97,8 @@ class ModoDesenho:
             self.app.desfazer()
         elif t == ord("c"):
             self.app.limpar()
+        elif t == ord("s"):
+            self.app.salvar()
         elif t in (ord("+"), ord("=")):
             self.app.mais_espessura(+3)
         elif t in (ord("-"), ord("_")):
