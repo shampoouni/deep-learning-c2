@@ -1,4 +1,4 @@
-"""Regras do jogo "Esquiva de Tinta" (demonstracao do modo controle, C3).
+"""Regras do jogo "Esquiva de Tinta" (demonstracao do modo controle).
 
 Nao usa pygame nem visao computacional: recebe uma `Entrada` por quadro
 (direcoes, foco, escudo, pausa...) e atualiza o estado do jogo. A tela fica

@@ -1,6 +1,6 @@
 """Janela de teste do modo controle: mostra as teclas que chegam a ela.
 
-Uso:  python ver_teclas.py   (em outro terminal, junto com main.py --modo controle)
+Uso:  python controle/ver_teclas.py   (em outro terminal, junto com main.py --modo controle)
 
 Clique nesta janela durante a contagem do controle e deixe o mouse sobre ela.
 Ela e uma janela X11 (tkinter), entao no Linux com Wayland tambem confirma que

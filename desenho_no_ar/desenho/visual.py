@@ -7,8 +7,8 @@ as fontes do OpenCV nao os suportam.)
 import cv2
 import numpy as np
 
-import logica
-from logica import ALTURA_BARRA, Estado
+from desenho import logica
+from desenho.logica import ALTURA_BARRA, Estado
 
 FONTE = cv2.FONT_HERSHEY_SIMPLEX
 VERDE, CINZA, BRANCO = (80, 220, 80), (170, 170, 170), (255, 255, 255)

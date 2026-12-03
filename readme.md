@@ -1,28 +1,28 @@
 # Desenho no Ar
 
-Trabalho da C2 e da C3 de Visão Computacional (FAESA, 2026/2).
+Projeto da disciplina de Visão Computacional (FAESA, 2026/2).
 
 A aplicação usa o **MediaPipe Hand Landmarker** (API Tasks) para rastrear a mão pela webcam ou por um vídeo. Ela tem dois modos:
 
-- **Desenho** (C2): a ponta do indicador vira um pincel, e os gestos da mão desenham, apagam e acionam os botões de uma barra de ferramentas.
-- **Controle** (C3): a mão vira um joystick virtual que envia teclas ao sistema operacional, para jogar qualquer jogo de teclado pelos gestos.
+- **Desenho**: a ponta do indicador vira um pincel, e os gestos da mão desenham, apagam e acionam os botões de uma barra de ferramentas.
+- **Controle**: a mão vira um joystick virtual que envia teclas ao sistema operacional, para jogar qualquer jogo de teclado pelos gestos.
 
 Para demonstrar o modo controle, o projeto traz o **Esquiva de Tinta**, um jogo próprio de desviar de projéteis que só lê o teclado.
 
-## Da C2 para a C3
+## Recursos
 
-A C3 retoma o projeto da C2. A visão computacional (`maos.py`) é a mesma; a evolução está nas regras, na tela e nos recursos novos.
+Os modos compartilham a mesma visão computacional (`visao/maos.py`) e só trocam as regras e a tela.
 
-| O que mudou | Onde |
+| Recurso | Onde |
 |---|---|
-| **Modo controle por gestos**: a mão vira um joystick virtual com 8 direções e 3 gestos de ação (pinça, paz e punho), enviados como teclas de verdade ao sistema | `controle.py`, `teclado.py`, `visual_controle.py` |
+| **Modo controle por gestos**: a mão vira um joystick virtual com 8 direções e 3 gestos de ação (pinça, paz e punho), enviados como teclas de verdade ao sistema | `controle/` |
 | **Jogo de demonstração Esquiva de Tinta**: 5 fases, escudo, pontuação com multiplicador, recordes e pausa automática | `jogo/` |
-| **Exportar o desenho**: botão Salvar e tecla `s` geram um PNG com fundo transparente, com flash e miniatura de confirmação | `logica.py`, `visual.py` |
-| **Gestos mais estáveis**: a borracha e os gestos do controle só valem depois de 3 quadros seguidos; as direções têm zona morta com histerese | `logica.py`, `controle.py` |
-| **Perda da detecção**: no controle, as teclas são soltas, um aviso aparece e a tecla `P` pausa o jogo; o jogo também pausa quando a janela perde o foco | `controle.py`, `jogo/` |
+| **Exportar o desenho**: botão Salvar e tecla `s` geram um PNG com fundo transparente, com flash e miniatura de confirmação | `desenho/` |
+| **Gestos estáveis**: a borracha e os gestos do controle só valem depois de 3 quadros seguidos; as direções têm zona morta com histerese | `desenho/logica.py`, `controle/logica.py` |
+| **Perda da detecção**: no controle, as teclas são soltas, um aviso aparece e a tecla `P` pausa o jogo; o jogo também pausa quando a janela perde o foco | `controle/logica.py`, `jogo/` |
 | **Robustez**: mensagens de câmera por sistema operacional, encerramento seguro com Ctrl+C (sem tecla presa) e `--gravar` para gravar a demonstração | `main.py` |
 
-Requisitos mínimos da C3 e onde cada um aparece:
+## Requisitos de interação
 
 | Requisito | Como o projeto atende |
 |---|---|
@@ -99,7 +99,7 @@ Teclas: `q` ou `ESC` sai, `z` desfaz, `c` limpa, `s` salva, `+` e `-` mudam a es
 
 O **Salvar** exporta o desenho como PNG com fundo transparente na pasta `desenho_no_ar/desenhos/`. A tela pisca como uma foto e uma miniatura do desenho salvo aparece no canto por alguns segundos.
 
-## Modo controle por gestos (C3)
+## Modo controle por gestos
 
 ```bash
 python main.py --modo controle                 # setas + Z/X/C
@@ -134,15 +134,15 @@ Detalhes que deixam o controle estável:
 - **Gestos com confirmação**: um gesto só vale depois de 3 quadros seguidos.
 - **Tolerância de detecção**: as teclas só são soltas após 6 quadros sem mão.
 
-Para conferir se as teclas estão saindo, rode `python ver_teclas.py` em outro terminal. Ele abre uma janela que mostra cada tecla recebida; clique nela durante a contagem.
+Para conferir se as teclas estão saindo, rode `python controle/ver_teclas.py` em outro terminal. Ele abre uma janela que mostra cada tecla recebida; clique nela durante a contagem.
 
 As teclas vão para a janela em foco, pelo [`pynput`](https://pypi.org/project/pynput/). No Windows e no macOS funciona direto (no macOS é preciso liberar o terminal em *Acessibilidade*). No Linux com Wayland, o `pynput` só alcança janelas XWayland, que é o caso da maioria dos jogos rodando pela Steam/Proton.
 
 ## Jogo de demonstração: Esquiva de Tinta
 
 ```bash
-python -m jogo                          # só o jogo (teclado)
-python -m jogo --mudo                   # sem som
+python main.py --modo jogo              # só o jogo (teclado)
+python main.py --modo jogo --mudo       # sem som
 python main.py --modo controle --jogo   # controle por gestos + jogo
 ```
 
@@ -174,26 +174,36 @@ No Linux, o jogo abre pelo XWayland (`SDL_VIDEODRIVER=x11`) para receber as tecl
 
 ## Estrutura do código
 
-Segue a separação do Fruit Ninja da Aula 12:
+Segue a separação do Fruit Ninja da Aula 12: a visão fica em `visao/`, e cada modo tem a sua pasta com as regras (`logica.py`) separadas da tela (`visual.py`). Só o `main.py` fica fora das pastas, porque ele é o único ponto de entrada:
+
+```
+desenho_no_ar/
+├── main.py              laço principal, escolha do modo (--modo) e argumentos
+├── visao/               maos.py + modelo hand_landmarker.task
+├── desenho/             modo desenho
+├── controle/            modo controle por gestos
+├── jogo/                jogo de demonstração Esquiva de Tinta
+└── samples/             vídeo de teste e resultado processado
+```
 
 | Arquivo | Responsabilidade |
 |---|---|
-| `maos.py` | visão computacional: captura dos 21 landmarks e medidas derivadas (dedos estendidos, distância da pinça) |
-| `logica.py` | regras do modo desenho: gestos, traços, cores, espessura, desfazer, botões e perda da mão |
-| `visual.py` | tela do modo desenho: câmera, desenho, barra de ferramentas e HUD |
-| `controle.py` | regras do modo controle: direcional virtual, gestos de ação, armar/desarmar, calibração |
-| `teclado.py` | envio das teclas ao sistema (aperta e solta só o que mudou) |
-| `visual_controle.py` | tela do modo controle: direcional, teclas acesas, contagem e avisos |
-| `ver_teclas.py` | janela de teste que mostra as teclas recebidas |
-| `main.py` | laço principal, escolha do modo (`--modo`) e argumentos de linha de comando |
+| `main.py` | laço principal, escolha do modo (`--modo desenho`, `controle` ou `jogo`) e argumentos de linha de comando |
+| `visao/maos.py` | visão computacional: captura dos 21 landmarks e medidas derivadas (dedos estendidos, distância da pinça) |
+| `desenho/logica.py` | regras do modo desenho: gestos, traços, cores, espessura, desfazer, salvar, botões e perda da mão |
+| `desenho/visual.py` | tela do modo desenho: câmera, desenho, barra de ferramentas e HUD |
+| `controle/logica.py` | regras do modo controle: direcional virtual, gestos de ação, armar/desarmar, calibração |
+| `controle/teclado.py` | envio das teclas ao sistema (aperta e solta só o que mudou) |
+| `controle/visual.py` | tela do modo controle: direcional, teclas acesas, contagem e avisos |
+| `controle/ver_teclas.py` | janela de teste que mostra as teclas recebidas |
 | `jogo/logica.py` | regras do jogo: jogador, gotas, escudo, pontos, fases, pausa e recorde (sem pygame) |
 | `jogo/ataques.py` | os ataques do Borrão e o roteiro das 5 fases |
 | `jogo/visual.py` | tela do jogo em pygame: Borrão, arena, HUD e menus |
 | `jogo/sons.py` | efeitos sonoros sintetizados com numpy |
 | `jogo/main.py` | laço do jogo e leitura do teclado |
 
-O `maos.py` é o mesmo da C2 e não mudou: os dois modos usam a mesma visão computacional e só trocam as regras e a tela. O jogo segue a mesma separação entre regras e tela, e não conhece a câmera: ele recebe só teclas, como qualquer outro jogo.
+O `visao/maos.py` é compartilhado: os modos usam a mesma visão computacional e só trocam as regras e a tela. O jogo segue a mesma separação entre regras e tela, e não conhece a câmera: ele recebe só teclas, como qualquer outro jogo.
 
 Com `--gravar saida.mp4`, a tela processada é salva em vídeo, o que ajuda a gravar a demonstração.
 
-O modelo `hand_landmarker.task` (Google/MediaPipe, Apache 2.0) já está no repositório e é baixado automaticamente caso não exista.
+O modelo `visao/hand_landmarker.task` (Google/MediaPipe, Apache 2.0) já está no repositório e é baixado automaticamente caso não exista.

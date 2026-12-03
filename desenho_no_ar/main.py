@@ -1,4 +1,4 @@
-"""Desenho no Ar - Visao Computacional (FAESA 2026/2), C2 + C3
+"""Desenho no Ar - Visao Computacional (FAESA 2026/2)
 
 Execucao:   pip install -r requirements.txt
             python main.py                  (desenho, webcam 0)
@@ -7,12 +7,14 @@ Execucao:   pip install -r requirements.txt
             python main.py --modo controle  (mao vira teclado para jogos)
             python main.py --modo controle --sem-teclado   (so visualiza)
             python main.py --modo controle --jogo  (abre junto o jogo de demonstracao)
+            python main.py --modo jogo      (so o jogo, pelo teclado; --mudo sem som)
 
 Teclas (desenho):  q/ESC sai | z desfaz | c limpa | s salva | + / - muda a espessura
 Teclas (controle): q/ESC sai | a arma/desarma | k calibra o centro
 
 Creditos: modelo hand_landmarker.task do MediaPipe (Google, Apache 2.0).
-Estrutura inspirada no Fruit Ninja da Aula 12 (maos.py / logica.py / visual.py).
+Estrutura inspirada no Fruit Ninja da Aula 12: visao/ (maos.py) e, em cada
+modo, logica.py (regras) e visual.py (tela): desenho/, controle/ e jogo/.
 """
 import argparse
 import os
@@ -23,12 +25,12 @@ import time
 
 import cv2
 
-import visual
-import visual_controle
-from controle import Controle, MAPAS
-from logica import Aplicacao
-from maos import RastreadorMao
-from teclado import Teclado
+from desenho import visual
+from controle import visual as visual_controle
+from controle.logica import Controle, MAPAS
+from desenho.logica import Aplicacao
+from visao.maos import RastreadorMao
+from controle.teclado import Teclado
 
 
 def abrir_camera(indice, largura, altura):
@@ -137,7 +139,7 @@ MODOS = {"desenho": ModoDesenho, "controle": ModoControle}
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--modo", choices=MODOS, default="desenho")
+    ap.add_argument("--modo", choices=list(MODOS) + ["jogo"], default="desenho")
     ap.add_argument("--camera", type=int, default=0)
     ap.add_argument("--video", type=str, default=None)
     ap.add_argument("--largura", type=int, default=1280)
@@ -153,7 +155,12 @@ def main():
     ap.add_argument("--tecla-sem-mao", type=str, default=None,
                     help="modo controle: tecla tocada uma vez quando a mao some "
                          "(com --jogo, o padrao e 'p', que pausa o jogo)")
+    ap.add_argument("--mudo", action="store_true", help="modo jogo: sem efeitos sonoros")
     args = ap.parse_args()
+    if args.modo == "jogo":     # o jogo nao usa camera: so le o teclado
+        from jogo.main import main as jogar
+        jogar(["--mudo"] if args.mudo else [])
+        return
     if args.jogo and args.modo != "controle":
         ap.error("--jogo so funciona com --modo controle")
     if args.jogo and args.tecla_sem_mao is None:
@@ -170,7 +177,7 @@ def main():
                                    fps_video, (w, h))
     jogo = None
     if args.jogo:   # o jogo e outro programa: so recebe as teclas do sistema
-        jogo = subprocess.Popen([sys.executable, "-m", "jogo"],
+        jogo = subprocess.Popen([sys.executable, os.path.abspath(__file__), "--modo", "jogo"],
                                 cwd=os.path.dirname(os.path.abspath(__file__)))
     t0 = anterior = time.monotonic()
     fps = 0.0

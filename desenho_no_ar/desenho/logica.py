@@ -2,7 +2,7 @@
 
 Recebe um `Mao` (ou None) por quadro e atualiza o estado: gesto atual, cor,
 espessura, tela de desenho, historico para desfazer etc. Nao desenha nada
-na janela (isso e visual.py) e nao usa MediaPipe (isso e maos.py).
+na janela (isso e desenho/visual.py) e nao usa MediaPipe (isso e visao/maos.py).
 
 Interacoes:
   * PINCA (polegar + indicador juntos) ........ desenha com a ponta do indicador
@@ -30,7 +30,8 @@ PINCA_ABRIR = 0.50            # ...e so abre acima deste (evita tremer)
 QUADROS_PAZ = 3               # quadros seguidos para ligar/desligar a borracha
 TEMPO_MINIATURA = 2.5         # segundos que a miniatura do desenho salvo fica na tela
 TEMPO_FLASH = 0.25            # "flash" de foto ao salvar
-PASTA_DESENHOS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "desenhos")
+RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # desenho_no_ar/
+PASTA_DESENHOS = os.path.join(RAIZ, "desenhos")
 
 CORES = [
     ("vermelho", (60, 60, 255)),

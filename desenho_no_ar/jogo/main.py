@@ -1,21 +1,22 @@
-"""Esquiva de Tinta - jogo de demonstracao do modo controle (C3).
+"""Esquiva de Tinta - jogo de demonstracao do modo controle.
 
 Execucao (dentro de desenho_no_ar/):
-    python -m jogo                          (teclado ou controle por gestos)
-    python -m jogo --mudo                   (sem som)
+    python main.py --modo jogo              (teclado ou controle por gestos)
+    python main.py --modo jogo --mudo       (sem som)
     python main.py --modo controle --jogo   (abre o controle e o jogo juntos)
 
 O jogo so le o teclado, como qualquer outro jogo: setas ou WASD movem,
 Z (ou Shift) foca, X ativa o escudo, C ou Esc pausam e P so pausa.
 Ele nao sabe nada sobre a camera; quem transforma a mao em teclas e o
-modo controle (controle.py + teclado.py).
+modo controle (pasta controle/).
 """
 import argparse
 import json
 import os
 import sys
 
-import pygame
+os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")   # esconde a mensagem do pygame
+import pygame  # noqa: E402
 
 from . import sons, visual
 from .logica import Entrada, Estado, Jogo
@@ -66,11 +67,11 @@ def ler_entrada(apertadas, seguradas):
         menu_cima=apertou(CIMA), menu_baixo=apertou(BAIXO))
 
 
-def main():
+def main(argv=None):
     ap = argparse.ArgumentParser(description="Esquiva de Tinta")
     ap.add_argument("--mudo", action="store_true", help="sem efeitos sonoros")
     ap.add_argument("--semente", type=int, default=None, help="repete a mesma sequencia de ataques")
-    args = ap.parse_args()
+    args = ap.parse_args(argv)
 
     # O controle por gestos envia teclas pelo X11 (pynput). No Linux com Wayland,
     # abrir a janela pelo XWayland garante que essas teclas cheguem ao jogo.
@@ -112,6 +113,3 @@ def main():
     finally:
         pygame.quit()
 
-
-if __name__ == "__main__":
-    main()

@@ -1,4 +1,4 @@
-# Desenho no Ar (C2 + C3 - Visao Computacional)
+# Desenho no Ar (Visao Computacional)
 
 Aplicacao com MediaPipe Hand Landmarker (API Tasks). A ponta do indicador vira um pincel.
 
@@ -15,7 +15,7 @@ Aplicacao com MediaPipe Hand Landmarker (API Tasks). A ponta do indicador vira u
 
 Teclas: `z` desfaz, `c` limpa, `s` salva (PNG transparente em `desenhos/`), `q` sai.
 
-## Modo controle (C3)
+## Modo controle
 
     python main.py --modo controle [--mapa wasd] [--sem-teclado]
 
@@ -31,13 +31,13 @@ Teclas na janela: `a` arma/desarma (contagem de 3 s para focar o jogo), `k` cali
 
 ## Jogo de demonstracao: Esquiva de Tinta
 
-    python -m jogo                          # so o jogo (teclado)
+    python main.py --modo jogo              # so o jogo (teclado)
     python main.py --modo controle --jogo   # controle por gestos + jogo
 
 Setas/WASD movem, Z segurado foca (lento), X ativa o escudo, C/Esc pausam e P so pausa
 (o controle toca P quando a mao some). Sobreviva as 5 fases do Borrao.
 
-Arquivos: `maos.py` (visao, comum aos dois modos), `logica.py` / `visual.py` (modo desenho),
-`controle.py` / `teclado.py` / `visual_controle.py` (modo controle), `main.py` (laco e `--modo`),
-`jogo/` (jogo de demonstracao: `logica.py`, `ataques.py`, `visual.py`, `sons.py`, `main.py`).
-O modelo `hand_landmarker.task` e baixado automaticamente na primeira execucao.
+Pastas: `visao/` (maos.py e o modelo, comum aos modos), `desenho/` e `controle/` (cada uma
+com `logica.py` e `visual.py`; o controle tem tambem `teclado.py` e `ver_teclas.py`) e `jogo/`
+(jogo de demonstracao). So o `main.py` fica fora: ele e o ponto de entrada (`--modo`).
+O modelo `visao/hand_landmarker.task` e baixado automaticamente se nao existir.

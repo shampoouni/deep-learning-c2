@@ -7,8 +7,8 @@ import math
 
 import cv2
 
-from controle import Estado, Gesto, TECLAS_ACAO
-from visual import BRANCO, CINZA, FONTE, VERDE, _aviso_sem_mao, _caixa, _texto
+from controle.logica import Estado, Gesto, TECLAS_ACAO
+from desenho.visual import BRANCO, CINZA, FONTE, VERDE, _aviso_sem_mao, _caixa, _texto
 
 AMARELO, VERMELHO, ESCURO = (0, 220, 255), (60, 60, 255), (60, 60, 60)
 COR_ESTADO = {Estado.DESARMADO: CINZA, Estado.CONTAGEM: AMARELO, Estado.ARMADO: VERDE}

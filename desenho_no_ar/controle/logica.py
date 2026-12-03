@@ -1,9 +1,9 @@
-"""Regras do modo "Controle por gestos" (C3).
+"""Regras do modo "Controle por gestos".
 
 Transforma a `Mao` de cada quadro em um conjunto de teclas que deveriam
 estar pressionadas, como um joystick virtual. Nao envia teclas (isso e
-teclado.py), nao desenha (isso e visual_controle.py) e nao usa MediaPipe
-(isso e maos.py, reaproveitado sem mudancas da C2).
+controle/teclado.py), nao desenha (isso e controle/visual.py) e nao usa
+MediaPipe.
 
 Interacoes:
   * posicao da mao em relacao ao ponto neutro ... setas (8 direcoes)
@@ -25,7 +25,7 @@ from enum import Enum
 
 import numpy as np
 
-from logica import PINCA_ABRIR, PINCA_FECHAR, TOLERANCIA_QUADROS
+from desenho.logica import PINCA_ABRIR, PINCA_FECHAR, TOLERANCIA_QUADROS
 
 ZONA_MORTA = 0.07        # raio (fracao da menor dimensao da imagem) sem direcao
 HISTERESE = 0.7          # solta a direcao abaixo de ZONA_MORTA * HISTERESE
