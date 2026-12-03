@@ -6,7 +6,11 @@ controle/teclado.py), nao desenha (isso e controle/visual.py) e nao usa
 MediaPipe.
 
 Interacoes:
-  * posicao da mao em relacao ao ponto neutro ... setas (8 direcoes)
+  * direcao "posicao": posicao da mao em relacao
+    ao ponto neutro ............................. setas (8 direcoes)
+  * direcao "apontar": indicador esticado
+    (os outros dedos dobrados) apontando ........ setas (8 direcoes); a mao
+                                                  fica parada, so o pulso gira
   * PINCA (polegar + indicador) ................. confirmar   (Z)
   * PAZ (indicador + medio estendidos) .......... cancelar    (X)
   * PUNHO (todos os dedos dobrados) ............. menu        (C)
@@ -27,14 +31,21 @@ import numpy as np
 
 from desenho.logica import PINCA_ABRIR, PINCA_FECHAR, TOLERANCIA_QUADROS
 
-ZONA_MORTA = 0.07        # raio (fracao da menor dimensao da imagem) sem direcao
-HISTERESE = 0.7          # solta a direcao abaixo de ZONA_MORTA * HISTERESE
+ZONA_MORTA = 0.04        # raio (fracao da menor dimensao da imagem) sem direcao
+HISTERESE = 0.6          # solta a direcao abaixo de ZONA_MORTA * HISTERESE
 ALCANCE = 0.22           # deslocamento que corresponde ao "fim de curso"
 SUAVIZACAO = 0.6         # 0..1, maior = segue a mao mais de perto
 QUADROS_GESTO = 3        # quadros seguidos para aceitar um gesto novo
 TEMPO_CONTAGEM = 3.0     # segundos entre armar e comecar a enviar teclas
 PONTO_REFERENCIA = 9     # base do dedo medio: quase nao se move com os gestos
 DURACAO_TOQUE = 0.12     # quanto tempo a tecla_sem_mao fica apertada
+
+# Direcao "apontar": o vetor base -> ponta do indicador vira a direcao.
+LIMIAR_APONTAR = 0.38    # componente do vetor (unitario) que liga um eixo: ~22 graus
+SOLTA_APONTAR = 0.25     # abaixo disso o eixo desliga (histerese): ~14 graus
+DEDO_MINIMO = 0.45       # dedo mais curto que isso (x tamanho da mao) aponta
+                         # para a camera e nao tem direcao confiavel
+TOLERANCIA_APONTAR = 2   # quadros sem o gesto antes de soltar as setas
 
 MAPAS = {
     "setas": {"cima": "up", "baixo": "down", "esquerda": "left", "direita": "right"},
@@ -54,14 +65,18 @@ class Gesto(Enum):
     PINCA = "pinca"
     PAZ = "paz"
     PUNHO = "punho"
+    APONTAR = "apontando"
 
 
 ACAO_DO_GESTO = {Gesto.PINCA: "confirmar", Gesto.PAZ: "cancelar", Gesto.PUNHO: "menu"}
 
 
 class Controle:
-    def __init__(self, largura, altura, mapa="setas", tecla_sem_mao=None):
+    def __init__(self, largura, altura, mapa="setas", tecla_sem_mao=None, direcao="posicao"):
         self.w, self.h = largura, altura
+        self.direcao = direcao          # "posicao" (joystick) ou "apontar" (indicador)
+        self.apontamento = None         # vetor unitario do indicador (modo apontar)
+        self._sem_apontar = 0
         self.escala = float(min(largura, altura))
         self.mapa = MAPAS[mapa]
         self.tecla_sem_mao = tecla_sem_mao
@@ -155,7 +170,8 @@ class Controle:
                 if self.tecla_sem_mao and self.estado == Estado.ARMADO:
                     self._toque = DURACAO_TOQUE
             if not self.mao_presente:      # tolera falhas curtas do detector
-                self.posicao = None
+                self.posicao = self.apontamento = None
+                self._sem_apontar = 0
                 self.direcoes.clear()
                 self.gesto = self._candidato = Gesto.NENHUM
                 self._quadros, self._pinca = 0, False
@@ -167,8 +183,12 @@ class Controle:
             self.posicao = alvo.astype(np.float32)
         else:
             self.posicao = SUAVIZACAO * alvo + (1 - SUAVIZACAO) * self.posicao
-        self._atualizar_direcoes()
-        self._atualizar_gesto(mao)
+        bruto = self._classificar(mao)      # uma vez por quadro (a pinca tem histerese)
+        if self.direcao == "apontar":
+            self._atualizar_apontar(mao, bruto)
+        else:
+            self._atualizar_direcoes()
+        self._atualizar_gesto(bruto)
 
     def deslocamento(self):
         """Vetor mao - neutro em unidades da imagem (None sem mao)."""
@@ -182,13 +202,31 @@ class Controle:
             self._eixo(dx, "direita", "esquerda"),
             self._eixo(dy, "baixo", "cima")) if d}
 
-    def _eixo(self, valor, positivo, negativo):
-        """Cada eixo tem histerese propria: liga acima da zona morta e so
-        desliga bem abaixo dela, para a direcao nao piscar na borda."""
+    def _eixo(self, valor, positivo, negativo, liga=ZONA_MORTA, solta=ZONA_MORTA * HISTERESE):
+        """Cada eixo tem histerese propria: liga acima de `liga` e so desliga
+        abaixo de `solta`, para a direcao nao piscar na borda."""
         nome = positivo if valor > 0 else negativo
-        ativa = nome in self.direcoes
-        limite = ZONA_MORTA * (HISTERESE if ativa else 1.0)
+        limite = solta if nome in self.direcoes else liga
         return nome if abs(valor) > limite else None
+
+    def _atualizar_apontar(self, mao, bruto):
+        """Direcao para onde o indicador aponta (base -> ponta). As setas
+        reagem na hora; so sao soltas depois de TOLERANCIA_APONTAR quadros
+        sem o gesto, para uma falha do detector nao parar o movimento."""
+        if bruto == Gesto.APONTAR:
+            v = (mao.pontos[8] - mao.pontos[5]).astype(np.float32)
+            n = float(np.linalg.norm(v))
+            if n >= DEDO_MINIMO * mao.tamanho:
+                u = v / n
+                self.apontamento, self._sem_apontar = u, 0
+                self.direcoes = {d for d in (
+                    self._eixo(u[0], "direita", "esquerda", LIMIAR_APONTAR, SOLTA_APONTAR),
+                    self._eixo(u[1], "baixo", "cima", LIMIAR_APONTAR, SOLTA_APONTAR)) if d}
+                return
+        self._sem_apontar += 1
+        if self._sem_apontar > TOLERANCIA_APONTAR:
+            self.direcoes.clear()
+            self.apontamento = None
 
     def _classificar(self, mao):
         d = mao.distancia_pinca()
@@ -199,12 +237,13 @@ class Controle:
             return Gesto.PUNHO
         if mao.dedos == (True, True, False, False):
             return Gesto.PAZ
+        if self.direcao == "apontar" and mao.dedos == (True, False, False, False):
+            return Gesto.APONTAR
         return Gesto.NENHUM
 
-    def _atualizar_gesto(self, mao):
+    def _atualizar_gesto(self, novo):
         """Um gesto so vale depois de QUADROS_GESTO quadros seguidos, para que
         poses de transicao (ex.: abrindo a mao) nao apertem teclas por engano."""
-        novo = self._classificar(mao)
         if novo != self._candidato:
             self._candidato, self._quadros = novo, 1
         else:

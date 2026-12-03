@@ -30,6 +30,18 @@ def _joystick(img, ctl):
     cv2.circle(img, p, 16, cor, -1 if ativo else 3, cv2.LINE_AA)
 
 
+def _apontador(img, ctl, mao):
+    """Modo apontar: seta saindo da base do indicador na direcao apontada."""
+    if mao is None or ctl.apontamento is None:
+        return
+    base = mao.pontos[5]
+    u = ctl.apontamento
+    ponta = base + u * 2.2 * mao.tamanho
+    cor = VERDE if ctl.direcoes else BRANCO
+    cv2.arrowedLine(img, (int(base[0]), int(base[1])), (int(ponta[0]), int(ponta[1])),
+                    cor, 4, cv2.LINE_AA, tipLength=0.25)
+
+
 def _cruz(img, ctl, centro, tam=34):
     """Direcional na tela: acende a seta que esta pressionada."""
     cx, cy = centro
@@ -68,7 +80,10 @@ def _painel(img, ctl, fps):
     cont = " ".join("%s %d" % (TECLAS_ACAO[a].upper(), n) for a, n in ctl.acionamentos.items())
     _texto(img, "acionamentos: %s | armado %.0f s | %.0f fps" % (cont, ctl.tempo_armado, fps),
            (460, h - 52), 0.55, CINZA)
-    dica = "a: armar/desarmar | k: calibrar centro na mao | q: sair"
+    if ctl.direcao == "apontar":
+        dica = "a: armar/desarmar | aponte o indicador para mover | q: sair"
+    else:
+        dica = "a: armar/desarmar | k: calibrar centro na mao | q: sair"
     if ctl.tecla_sem_mao:
         dica += " | sem mao: tecla %s" % ctl.tecla_sem_mao.upper()
     _texto(img, dica, (460, h - 24), 0.5, CINZA)
@@ -91,7 +106,10 @@ def desenhar(frame, ctl, mao, fps):
         cv2.line(saida, tuple(p[4]), tuple(p[8]), cor, 2, cv2.LINE_AA)
         for i in (4, 8, 12, 16, 20):
             cv2.circle(saida, tuple(p[i]), 5, cor, -1, cv2.LINE_AA)
-    _joystick(saida, ctl)
+    if ctl.direcao == "apontar":
+        _apontador(saida, ctl, mao)
+    else:
+        _joystick(saida, ctl)
     _painel(saida, ctl, fps)
     if ctl.estado == Estado.CONTAGEM:
         _contagem(saida, ctl)
