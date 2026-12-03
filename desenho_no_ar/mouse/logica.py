@@ -31,7 +31,7 @@ import math
 from controle.logica import Estado
 from desenho.logica import PINCA_ABRIR, PINCA_FECHAR, TOLERANCIA_QUADROS
 
-MARGEM = 0.15            # borda da camera fora da area ativa (cada lado)
+MARGEM = 0.08            # borda da camera fora da area ativa (cada lado)
 PONTO_CURSOR = 5         # base do indicador
 QUADROS_PINCA = 2        # quadros seguidos para apertar/soltar o botao
 QUADROS_PAZ = 3          # quadros seguidos para aceitar o clique direito
@@ -39,7 +39,7 @@ QUADROS_TRES = 3         # quadros seguidos para aceitar os tres dedos (troca a 
 TRES_DEDOS = (True, True, True, False)   # indicador, medio e anelar esticados
 DURACAO_CLIQUE = 0.08    # segundos que o botao direito fica apertado
 # filtro One Euro (em pixels da tela): corte minimo e ganho com a velocidade
-CORTE_MINIMO, GANHO_VELOCIDADE, CORTE_DERIVADA = 1.2, 0.015, 1.0
+CORTE_MINIMO, GANHO_VELOCIDADE, CORTE_DERIVADA = 0.6, 0.015, 1.0
 
 
 class _UmEuro:
