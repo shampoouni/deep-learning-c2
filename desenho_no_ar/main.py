@@ -33,6 +33,12 @@ from visao.maos import RastreadorMao
 from controle.teclado import Teclado
 
 
+def formato(cap):
+    """Codigo de 4 letras do formato da camera (ex.: MJPG, YUYV)."""
+    v = int(cap.get(cv2.CAP_PROP_FOURCC))
+    return "".join(chr((v >> 8 * k) & 0xFF) for k in range(4)).strip("\x00") or "?"
+
+
 def abrir_camera(indice, largura, altura):
     """Tenta abrir a camera com varios backends (no Windows, o padrao falha
     em muitas webcams). Se o indice pedido nao funcionar, testa os outros."""
@@ -48,12 +54,16 @@ def abrir_camera(indice, largura, altura):
             if not cap.isOpened():
                 cap.release()
                 continue
+            # MJPG antes do tamanho: sem ele muitas webcams caem no formato YUYV,
+            # que em 1280x720 entrega so 8-10 fps e deixa o controle atrasado
+            cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
             cap.set(cv2.CAP_PROP_FRAME_WIDTH, largura)
             cap.set(cv2.CAP_PROP_FRAME_HEIGHT, altura)
+            cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)   # sempre o quadro mais novo
             for _ in range(15):               # as primeiras leituras podem falhar
                 ok, frame = cap.read()
                 if ok and frame is not None:
-                    print("Camera %d aberta (backend %d)" % (i, backend))
+                    print("Camera %d aberta (backend %d, %s)" % (i, backend, formato(cap)))
                     return cap, frame
                 time.sleep(0.05)
             cap.release()
