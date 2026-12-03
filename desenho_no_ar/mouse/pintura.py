@@ -12,8 +12,7 @@ import sys
 import time
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
-RAIZ = os.path.dirname(AQUI)
-PASTA_DESENHOS = os.path.join(RAIZ, "desenhos")
+from desenho.logica import PASTA_DESENHOS  # noqa: E402  (a mesma pasta do modo desenho)
 CORES = [("vermelho", (255, 50, 50)), ("azul", (60, 140, 255)), ("verde", (60, 210, 90)),
          ("amarelo", (255, 220, 40)), ("branco", (255, 255, 255))]
 TESTE = ("import gi; gi.require_version('Gtk', '3.0'); "

@@ -21,7 +21,10 @@ import pygame  # noqa: E402
 from . import sons, visual
 from .logica import Entrada, Estado, Jogo
 
-ARQUIVO_RECORDES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "recordes.json")
+# ao lado do executavel quando empacotado (a pasta do modulo e so leitura/temporaria)
+PASTA_RECORDES = (os.path.dirname(sys.executable) if getattr(sys, "frozen", False)
+                  else os.path.dirname(os.path.abspath(__file__)))
+ARQUIVO_RECORDES = os.path.join(PASTA_RECORDES, "recordes.json")
 
 CIMA = (pygame.K_UP, pygame.K_w)
 BAIXO = (pygame.K_DOWN, pygame.K_s)

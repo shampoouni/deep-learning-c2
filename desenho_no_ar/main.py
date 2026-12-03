@@ -288,8 +288,12 @@ def main():
     fps_video = cap.get(cv2.CAP_PROP_FPS) or 30
     jogo = None
     if args.jogo:   # o jogo e outro programa: so recebe as teclas do sistema
-        jogo = subprocess.Popen([sys.executable, os.path.abspath(__file__), "--modo", "jogo"],
-                                cwd=os.path.dirname(os.path.abspath(__file__)))
+        if getattr(sys, "frozen", False):   # executavel do PyInstaller: ele mesmo abre o jogo
+            comando, pasta = [sys.executable, "--modo", "jogo"], os.path.dirname(sys.executable)
+        else:
+            script = os.path.abspath(__file__)
+            comando, pasta = [sys.executable, script, "--modo", "jogo"], os.path.dirname(script)
+        jogo = subprocess.Popen(comando, cwd=pasta)
     t0 = anterior = time.monotonic()
     fps = 0.0
 

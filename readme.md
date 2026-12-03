@@ -63,6 +63,20 @@ uv venv -p 3.11
 uv pip install -r requirements.txt
 ```
 
+## Gerar o executável
+
+O script `distribuicao/empacotar.py` usa o [PyInstaller](https://pyinstaller.org) para gerar uma versão que roda sem Python instalado:
+
+```bash
+cd desenho_no_ar
+pip install pyinstaller
+python distribuicao/empacotar.py
+```
+
+O resultado fica em `desenho_no_ar/dist/`: a pasta `desenho-no-ar/`, com o executável `desenho-no-ar` (no Windows, `desenho-no-ar.exe`) e a pasta `_internal` ao lado, e um `.zip` dela com o nome do sistema, pronto para anexar num release. O executável aceita as mesmas opções do `main.py` (`--debug`, `--modo controle`, `--modo jogo`...), e os desenhos salvos e os recordes do jogo ficam ao lado dele.
+
+O PyInstaller não gera executável para outro sistema: o de Linux sai de um Linux e o de Windows, de um Windows. A versão de Linux tem cerca de 190 MB zipada, quase toda do OpenCV que o MediaPipe exige. Pintar na tela continua precisando do `python-gobject` e do `gtk-layer-shell` do sistema, como na versão com Python.
+
 ## Execução
 
 Todos os comandos abaixo são executados dentro de `desenho_no_ar/`. Com `uv`, troque `python` por `uv run python`.
@@ -241,7 +255,8 @@ desenho_no_ar/
 ├── controle/            modo controle por gestos
 ├── mouse/               modo mouse por gestos
 ├── jogo/                jogo de demonstração Esquiva de Tinta
-└── samples/             vídeo de teste e resultado processado
+├── samples/             vídeo de teste e resultado processado
+└── distribuicao/        empacotar.py: gera o executável com o PyInstaller
 ```
 
 | Arquivo | Responsabilidade |

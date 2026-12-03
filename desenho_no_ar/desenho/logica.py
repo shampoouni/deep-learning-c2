@@ -13,6 +13,7 @@ Interacoes:
   * mao some do video ......................... traco e encerrado, cursor some
 """
 import os
+import sys
 import time
 from collections import deque
 from dataclasses import dataclass
@@ -30,7 +31,11 @@ PINCA_ABRIR = 0.50            # ...e so abre acima deste (evita tremer)
 QUADROS_PAZ = 3               # quadros seguidos para ligar/desligar a borracha
 TEMPO_MINIATURA = 2.5         # segundos que a miniatura do desenho salvo fica na tela
 TEMPO_FLASH = 0.25            # "flash" de foto ao salvar
-RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # desenho_no_ar/
+# desenho_no_ar/, ou a pasta do executavel quando empacotado com PyInstaller
+if getattr(sys, "frozen", False):
+    RAIZ = os.path.dirname(sys.executable)
+else:
+    RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PASTA_DESENHOS = os.path.join(RAIZ, "desenhos")
 
 CORES = [
